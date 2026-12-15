@@ -14,6 +14,10 @@ repository:
   has_projects: false
 
   default_branch: master
+  homepage: https://modem7.com
+  allow_update_branch: true
+  delete_branch_on_merge: true
+  has_discussions: false
 
   allow_squash_merge: true
   allow_rebase_merge: true

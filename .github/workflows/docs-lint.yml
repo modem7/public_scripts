@@ -1,0 +1,36 @@
+name: Docs lint
+
+# Read-only Markdown checks with ghcr.io/modem7/tooling-docs-lint (docs-lint).
+# Only runs when Markdown changes.
+on:
+  pull_request:
+    paths: ["**.md", ".github/workflows/docs-lint.yml"]
+  push:
+    branches: [master]
+    paths: ["**.md", ".github/workflows/docs-lint.yml"]
+  workflow_dispatch: {}
+
+concurrency:
+  group: docs-lint-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOCS_LINT_IMAGE: ghcr.io/modem7/tooling-docs-lint:0.1.1
+
+jobs:
+  docs-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check Markdown
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work:ro" \
+            "$DOCS_LINT_IMAGE" --check links,empty,ips
