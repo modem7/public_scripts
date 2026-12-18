@@ -24,7 +24,7 @@
 #  Usage (as root, on the Proxmox host):
 #    ./build-templates.sh --init              # make CONFIG_DIR, no root needed
 #      (existing files kept; new settings appended, commented out)
-#    ./build-templates.sh base|extras|desktop|all [-- <create-script args>]
+#    ./build-templates.sh base|extras|desktop|<any profile>|all [-- <create-script args>]
 #    ./build-templates.sh extras --verify     # build, then verify-clone.sh it
 #      (--send-test-mail <addr> and --keep are passed on; only with --verify)
 #    ./build-templates.sh all --rebuild --verify   # replace each template in place
@@ -125,13 +125,14 @@ usage() {
     cat <<'EOF'
 build-templates.sh: build Ubuntu cloud-init templates on a Proxmox host.
 
-Generates the profiles and payload scripts for three templates (base,
-extras, desktop), then runs create-ubuntu-cloud-template.sh --config
-<profile> to build each one. Each profile is assembled from shared.conf
-and your profiles/<target>.conf.
+Generates the profiles and payload scripts for the templates you ask for
+(base, extras, desktop, or any other profiles/<name>.conf of your own),
+then runs create-ubuntu-cloud-template.sh --config <profile> to build each
+one. Each profile is assembled from shared.conf and your
+profiles/<target>.conf.
 
 USAGE
-  ./build-templates.sh base|extras|desktop|all [--rebuild] [--verify [--keep]
+  ./build-templates.sh base|extras|desktop|<name>|all [--rebuild] [--verify [--keep]
                        [--send-test-mail <addr>]] [<create-script args>]
                        [-- <create-script args>]
   ./build-templates.sh --generate-only
@@ -167,6 +168,8 @@ ARGUMENTS
                     args. Not with --generate-only.
   --verify         After each template is built, run verify-clone.sh on
                     it with --profile <target> --config <shared.conf>.
+                    For a profile of your own, the checks are those of
+                    its VERIFY_AS (base, extras or desktop; default base).
                     A verify that fails or cannot run does not stop the
                     other targets, but the exit code is then 1. Not with
                     --generate-only.
@@ -377,7 +380,10 @@ while (( $# )); do
                     -h|--help|help) usage; exit 0 ;;
                     base|extras|desktop|all|--generate-only) TARGET="$1" ;;
                     "") usage_error "no target given." ;;
-                    *)  usage_error "unknown target: $1" ;;
+                    # Any other profile: the name of a profiles/<name>.conf
+                    # (its existence is checked once the config is found).
+                    *)  [[ "$1" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || usage_error "unknown target: $1"
+                        TARGET="$1" ;;
                 esac
             fi ;;
     esac
@@ -975,8 +981,7 @@ EOF
 # written, so a bad profile leaves OUT_DIR as it was.
 check_profiles() {
     local t src
-    for t in base extras desktop; do
-        want "$t" || continue
+    for t in "${GENERATE[@]}"; do
         src="$(profile_src "$t")"
         [[ -f "$src" ]] || die "Missing profile $src (run ./build-templates.sh --init, or copy profiles/$t.conf.example from next to this script to $src)."
         bash -n "$src" || die "Profile $src has a syntax error (see above)."
@@ -1128,8 +1133,7 @@ generate() {
 
     # Everything template-specific is in the profiles.
     local t
-    for t in base extras desktop; do
-        want "$t" || continue
+    for t in "${GENERATE[@]}"; do
         write_profile "$t"
     done
 }
@@ -1153,8 +1157,15 @@ fi
 case "$TARGET" in
     base|extras|desktop) PROFILES=("$TARGET") ;;
     all)                 PROFILES=(base extras desktop) ;;
-    --generate-only)     PROFILES=(); GENERATE=(base extras desktop) ;;
-    *) usage >&2; exit 1 ;;   # unreachable: checked in HELP above
+    --generate-only)     PROFILES=(); GENERATE=(base extras desktop)
+                         # ...and every other profile in the profiles folder.
+                         for f in "$PROFILES_DIR"/*.conf; do
+                             [[ -f "$f" ]] || continue
+                             t="$(basename "$f" .conf)"
+                             [[ "$t" =~ ^[a-z0-9][a-z0-9_-]*$ && "$t" != all ]] || continue
+                             [[ " ${GENERATE[*]} " == *" $t "* ]] || GENERATE+=("$t")
+                         done ;;
+    *)                   PROFILES=("$TARGET") ;;   # any profiles/<name>.conf
 esac
 
 [[ $EUID -eq 0 ]] || die "Run as root."
@@ -1195,6 +1206,17 @@ fi
 
 # VMIDs on this node, sorted. qm list: a header, then the VMID first.
 list_vmids() { qm list | awk '$1 ~ /^[0-9]+$/ { print $1 }' | sort; }
+
+# Which checks --verify runs for a target: base, extras or desktop. A profile
+# of your own sets VERIFY_AS in its file (default base: the packages every
+# template gets). Read in a subshell so nothing leaks in here.
+verify_as() {
+    case "$1" in base|extras|desktop) echo "$1"; return ;; esac
+    local v
+    v="$(VERIFY_AS=base; source "$(profile_src "$1")" >/dev/null 2>&1; printf '%s' "$VERIFY_AS")"
+    [[ "$v" =~ ^(base|extras|desktop)$ ]] || die "$(profile_src "$1"): VERIFY_AS must be base, extras or desktop."
+    echo "$v"
+}
 
 # --verify results, one "target|vmid|kept clone|result" each, and the summary.
 RESULTS=()
@@ -1241,7 +1263,7 @@ verify_built() {
     [[ -n "$TEST_MAIL" ]] && args+=(--send-test-mail "$TEST_MAIL")
     [[ "$KEEP" == yes ]] && args+=(--keep)
     info "Verifying: $p (VMID $new)"
-    bash "$VERIFY_CLONE" "$new" --profile "$p" --config "$SHARED_CONF" "${args[@]}" || rc=$?
+    bash "$VERIFY_CLONE" "$new" --profile "$(verify_as "$p")" --config "$SHARED_CONF" "${args[@]}" || rc=$?
     if [[ "$KEEP" == yes ]]; then
         if post="$(list_vmids)"; then
             kept="$(comm -13 <(printf '%s\n' "$after") <(printf '%s\n' "$post") | grep -v '^$' || true)"
