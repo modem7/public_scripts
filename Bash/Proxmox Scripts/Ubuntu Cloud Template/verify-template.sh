@@ -41,9 +41,9 @@ EXPECT_JOURNAL_MAX_MB="${VERIFY_JOURNAL_MAX_MB-1024}"       # empty = OS default
 EXPECT_JOURNAL_PERCENT="${VERIFY_JOURNAL_PERCENT-10}"
 EXPECT_TUNED="virtual-guest"
 
-PKGS_CORE="aptitude auto-apt-proxy tuned tuned-utils unattended-upgrades zsh
+PKGS_CORE="aptitude auto-apt-proxy tuned tuned-utils unattended-upgrades zsh curl git wget
            qemu-guest-agent cloud-init cloud-utils cloud-guest-utils postfix bsd-mailx"
-PKGS_TOOLS="acl bind9-dnsutils cifs-utils curl git htop needrestart net-tools plocate unzip"
+PKGS_TOOLS="acl bind9-dnsutils cifs-utils htop needrestart net-tools plocate unzip"
 PKGS_DESKTOP="ubuntu-desktop-minimal gnome-remote-desktop openssl"
 # Dropped on purpose; should NOT be installed.
 PKGS_DROPPED="resolvconf tuned-utils-systemtap mlocate"
@@ -391,8 +391,10 @@ grep -q 'Origins-Pattern:: "origin=gh,codename=main"' <<< "$origins" || missing+
 
 # =============================================================================
 section "Users, shell, dotfiles"
-for f in .p10k.zsh .zshrc .zshenv; do
-    [[ -s "/etc/skel/$f" ]] && pass "/etc/skel/$f present" || fail "/etc/skel/$f missing or empty"
+[[ -s /etc/skel/.zshenv ]] && pass "/etc/skel/.zshenv present (zshgen bootstrap)" || fail "/etc/skel/.zshenv missing or empty"
+# zshgen refuses to replace a ~/.zshrc it did not create, so skel must not ship these.
+for f in .zshrc .p10k.zsh; do
+    [[ ! -e "/etc/skel/$f" ]] && pass "/etc/skel/$f absent (zshgen generates it)" || fail "/etc/skel/$f present: the zshgen bootstrap will refuse to run; drop it from DOTFILES"
 done
 w=/etc/skel/.wakatime.cfg
 if [[ -f "$w" ]]; then
@@ -412,7 +414,7 @@ elif [[ -n "$LOGIN_USER" ]]; then
         skip "login user's shell (LOGIN_SHELL blank)"
     fi
     id -nG "$LOGIN_USER" | grep -qw sudo && pass "$LOGIN_USER is in the sudo group" || fail "$LOGIN_USER is not in the sudo group"
-    [[ -s "/home/$LOGIN_USER/.zshrc" ]] && pass "$LOGIN_USER got the dotfiles from /etc/skel" || warn "$LOGIN_USER has no ~/.zshrc"
+    [[ -s "/home/$LOGIN_USER/.zshenv" ]] && pass "$LOGIN_USER got the dotfiles from /etc/skel" || warn "$LOGIN_USER has no ~/.zshenv"
 fi
 if [[ -n "$EXPECT_SHELL" ]]; then
     grep -q "^DSHELL=$EXPECT_SHELL" /etc/adduser.conf && pass "adduser default shell $EXPECT_SHELL" || fail "adduser default shell is not $EXPECT_SHELL"

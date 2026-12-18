@@ -94,7 +94,9 @@ GMAIL_APP_PASSWORD=""
 UU_MAIL=""                         # blank = no unattended-upgrades mail
 
 DOTFILES_RAW=""                    # blank = no dotfiles in /etc/skel
-DOTFILES=(.p10k.zsh .zshrc .zshenv)
+DOTFILES=(.zshenv)                 # the zshgen bootstrap only: it generates .zshrc, .zsh_plugins.txt
+                                   # and .p10k.zsh on first login. Do not list them: zshgen refuses
+                                   # to replace a ~/.zshrc it did not create.
 WAKATIME_CFG=""                    # whole ~/.wakatime.cfg; blank = none
 
 # --- System tweaks ---
@@ -115,7 +117,7 @@ JOURNAL_MAX_PERCENT="10"
 # bsd-mailx is installed by the postfix payload, AFTER the debconf preseed:
 # installed earlier it would pull postfix in with the default answers.
 # libsasl2-modules is added after shared.conf is read, if the relay logs in.
-BUILDER_PKGS=(unattended-upgrades zsh)
+BUILDER_PKGS=(unattended-upgrades zsh git wget)   # git and wget: the zshgen bootstrap needs them
 
 # =============================================================================
 #  HELP
@@ -196,10 +198,10 @@ TEMPLATES
   Name, tags, packages and VM settings come from profiles/<target>.conf.
   The .example profiles give:
   base      ubuntu-2604-base, VMID 52000. Server. aptitude, auto-apt-proxy,
-            libsasl2-modules, tuned, tuned-utils, unattended-upgrades, zsh.
+            curl, git, libsasl2-modules, tuned, tuned-utils, unattended-upgrades,
+            wget, zsh.
   extras    ubuntu-2604-extras, VMID 52001. base plus admin tools: acl, bind9-dnsutils,
-            cifs-utils, curl, git, htop, needrestart, net-tools, plocate,
-            unzip.
+            cifs-utils, htop, needrestart, net-tools, plocate, unzip.
   desktop   ubuntu-2604-desktop, VMID 52002. extras plus GNOME and RDP. Keeps snapd.
             4096 MB RAM, 40G disk.
   All three get: Postfix (relay set by MAIL_RELAY), an ansible user with
@@ -242,7 +244,7 @@ CONFIG
        CLOUD_USER_DEFAULT, not CI_SSH_KEY / CI_USER.
     3. The payloads, appended with +=: UPLOAD_FILES, CUSTOMIZE_SCRIPTS,
        FIRSTBOOT_SCRIPTS, EXTRA_VC_ARGS, and any of unattended-upgrades,
-       zsh and (if the relay logs in) libsasl2-modules missing from
+       zsh, git, wget and (if the relay logs in) libsasl2-modules missing from
        EXTRA_VIRT_PKGS.
 
   shared.conf, required:
@@ -286,7 +288,7 @@ CONFIG
   shared.conf, optional (default):
     UU_MAIL              blank = no unattended-upgrades mail
     DOTFILES_RAW         blank = no dotfiles in /etc/skel
-    DOTFILES             .p10k.zsh .zshrc .zshenv
+    DOTFILES             .zshenv (the zshgen bootstrap; not .zshrc or .p10k.zsh)
     WAKATIME_CFG         blank = no .wakatime.cfg in /etc/skel
     LOGIN_SHELL          /usr/bin/zsh (blank = leave bash)
     NEEDRESTART_MODE     a (a, l, i, or blank = OS default)

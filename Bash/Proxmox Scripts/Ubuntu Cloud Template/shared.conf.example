@@ -65,7 +65,8 @@ JOURNAL_MAX_PERCENT="10"
 
 # --- /etc/skel ---
 DOTFILES_RAW="https://raw.githubusercontent.com/<you>/dotfiles/master"   # blank = none
-# DOTFILES=(.p10k.zsh .zshrc .zshenv)
+# DOTFILES=(.zshenv)   # the zshgen bootstrap only; it generates .zshrc and .p10k.zsh on first login.
+#   Listing .zshrc here makes the bootstrap refuse to run (it will not replace a file zshgen did not create).
 # Whole ~/.wakatime.cfg for new users (blank = none):
 WAKATIME_CFG='[settings]
 api_key = xxxxxxxx'

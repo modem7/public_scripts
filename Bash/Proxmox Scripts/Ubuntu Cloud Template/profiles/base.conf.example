@@ -8,7 +8,7 @@
 #  for every key). build-templates.sh puts the host defaults from shared.conf
 #  (DISTRO_VER, DISK_STOR, NET_BRIDGE, VLAN, CLOUD_USER_DEFAULT, SSH_KEY, CLOUD_PASSWORD from CI_PASSWORD) before
 #  it, so anything set here wins. It then appends the payloads, plus any of
-#  libsasl2-modules, unattended-upgrades and zsh missing from EXTRA_VIRT_PKGS.
+#  libsasl2-modules, unattended-upgrades, zsh, git and wget missing from EXTRA_VIRT_PKGS.
 #  No secrets here: they belong in shared.conf.
 # =============================================================================
 
@@ -16,8 +16,9 @@ TEMPL_NAME_DEFAULT="ubuntu-2604-base"
 # This template's ID; --rebuild replaces it in place.
 VMID_DEFAULT="52000"
 TAG="template;ubuntu;base"
-# extras without the admin tools.
-EXTRA_VIRT_PKGS="aptitude,auto-apt-proxy,libsasl2-modules,tuned,tuned-utils,unattended-upgrades,zsh"
+# extras without the admin tools. curl, git and wget are here on purpose: the
+# .zshenv bootstrap (git, wget, python3, zsh) and the /etc/skel payload (curl) need them.
+EXTRA_VIRT_PKGS="aptitude,auto-apt-proxy,curl,git,libsasl2-modules,tuned,tuned-utils,unattended-upgrades,wget,zsh"
 CONVERT_TO_TEMPLATE="yes"
 
 # The stock root has ~1-2 GB free: grow first so the installs always fit.
