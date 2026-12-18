@@ -145,7 +145,8 @@ ARGUMENTS
   base              Build the base template.
   extras            Build the extras template.
   desktop           Build the desktop template.
-  all               Build all three: base, extras, then desktop.
+  all               Build base, extras, desktop, then every other
+                    profiles/<name>.conf in the profiles folder.
   --generate-only   Write all profiles and payloads to OUT_DIR. Build nothing.
   --init            Create CONFIG_DIR with shared.conf and profiles/*.conf
                     copied from the .example files next to this script
@@ -1156,17 +1157,22 @@ if (( ${#CREATE_ARGS[@]} == 0 )); then
     fi
 fi
 
+# Every profiles/<name>.conf that is not one of the three built-in templates.
+custom_profiles() {
+    local f t
+    for f in "$PROFILES_DIR"/*.conf; do
+        [[ -f "$f" ]] || continue
+        t="$(basename "$f" .conf)"
+        [[ "$t" =~ ^[a-z0-9][a-z0-9_-]*$ && "$t" != all ]] || continue
+        [[ "$t" == base || "$t" == extras || "$t" == desktop ]] || echo "$t"
+    done
+}
+
 case "$TARGET" in
     base|extras|desktop) PROFILES=("$TARGET") ;;
-    all)                 PROFILES=(base extras desktop) ;;
-    --generate-only)     PROFILES=(); GENERATE=(base extras desktop)
-                         # ...and every other profile in the profiles folder.
-                         for f in "$PROFILES_DIR"/*.conf; do
-                             [[ -f "$f" ]] || continue
-                             t="$(basename "$f" .conf)"
-                             [[ "$t" =~ ^[a-z0-9][a-z0-9_-]*$ && "$t" != all ]] || continue
-                             [[ " ${GENERATE[*]} " == *" $t "* ]] || GENERATE+=("$t")
-                         done ;;
+    # The three built-ins, then every profile of your own.
+    all)                 PROFILES=(base extras desktop); mapfile -t -O 3 PROFILES < <(custom_profiles) ;;
+    --generate-only)     PROFILES=(); GENERATE=(base extras desktop); mapfile -t -O 3 GENERATE < <(custom_profiles) ;;
     *)                   PROFILES=("$TARGET") ;;   # any profiles/<name>.conf
 esac
 
