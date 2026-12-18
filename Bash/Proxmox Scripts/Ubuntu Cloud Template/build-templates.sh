@@ -94,7 +94,9 @@ GMAIL_APP_PASSWORD=""
 UU_MAIL=""                         # blank = no unattended-upgrades mail
 
 DOTFILES_RAW=""                    # blank = no dotfiles in /etc/skel
-DOTFILES=(.p10k.zsh .zshrc .zshenv)
+DOTFILES=(.zshenv)                 # the zshgen bootstrap only: it generates .zshrc, .zsh_plugins.txt
+                                   # and .p10k.zsh on first login. Do not list them: zshgen refuses
+                                   # to replace a ~/.zshrc it did not create.
 WAKATIME_CFG=""                    # whole ~/.wakatime.cfg; blank = none
 
 # --- System tweaks ---
@@ -286,7 +288,7 @@ CONFIG
   shared.conf, optional (default):
     UU_MAIL              blank = no unattended-upgrades mail
     DOTFILES_RAW         blank = no dotfiles in /etc/skel
-    DOTFILES             .p10k.zsh .zshrc .zshenv
+    DOTFILES             .zshenv (the zshgen bootstrap; not .zshrc or .p10k.zsh)
     WAKATIME_CFG         blank = no .wakatime.cfg in /etc/skel
     LOGIN_SHELL          /usr/bin/zsh (blank = leave bash)
     NEEDRESTART_MODE     a (a, l, i, or blank = OS default)

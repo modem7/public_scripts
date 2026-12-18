@@ -121,6 +121,11 @@ Two kinds of file:
   defaults (`DISTRO_VER`, `DISK_STOR`, `NET_BRIDGE`, `VLAN`, `CI_USER`,
   `CI_SSH_KEY`, `CI_PASSWORD`) used by every template unless its profile sets them.
   It holds secrets.
+  The dotfiles are just `.zshenv`, the zshgen bootstrap from
+  <https://github.com/modem7/dotfiles>. On the first zsh login it generates
+  `.zshrc`, `.zsh_plugins.txt` and `.p10k.zsh`, and needs `zsh`, `git`, `python3`
+  and `wget` (it offers to install missing ones with `sudo apt-get`). Do not add
+  `.zshrc` to `DOTFILES`: zshgen will not replace a `~/.zshrc` it did not create.
 
 `OUT_DIR` is the generated output (profiles and payloads, root-only). It
 defaults to `template-build/` next to the script, which is git-ignored. Set
