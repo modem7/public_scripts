@@ -117,7 +117,7 @@ JOURNAL_MAX_PERCENT="10"
 # bsd-mailx is installed by the postfix payload, AFTER the debconf preseed:
 # installed earlier it would pull postfix in with the default answers.
 # libsasl2-modules is added after shared.conf is read, if the relay logs in.
-BUILDER_PKGS=(unattended-upgrades zsh)
+BUILDER_PKGS=(unattended-upgrades zsh git wget)   # git and wget: the zshgen bootstrap needs them
 
 # =============================================================================
 #  HELP
@@ -244,7 +244,7 @@ CONFIG
        CLOUD_USER_DEFAULT, not CI_SSH_KEY / CI_USER.
     3. The payloads, appended with +=: UPLOAD_FILES, CUSTOMIZE_SCRIPTS,
        FIRSTBOOT_SCRIPTS, EXTRA_VC_ARGS, and any of unattended-upgrades,
-       zsh and (if the relay logs in) libsasl2-modules missing from
+       zsh, git, wget and (if the relay logs in) libsasl2-modules missing from
        EXTRA_VIRT_PKGS.
 
   shared.conf, required:

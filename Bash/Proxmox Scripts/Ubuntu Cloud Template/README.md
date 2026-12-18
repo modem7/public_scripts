@@ -139,7 +139,7 @@ Each generated `OUT_DIR/<template>.conf` is, in order:
    override the SSH key in a profile, set `SSH_KEY`.
 3. The payloads, appended with `+=` (`UPLOAD_FILES`, `CUSTOMIZE_SCRIPTS`,
    `FIRSTBOOT_SCRIPTS`, `EXTRA_VC_ARGS`), plus any of `libsasl2-modules`,
-   `unattended-upgrades` and `zsh` missing from `EXTRA_VIRT_PKGS`. The
+   `unattended-upgrades`, `zsh`, `git` and `wget` missing from `EXTRA_VIRT_PKGS`. The
    payloads need those, so editing a profile can't break them.
 
 `shared.conf` is found by `SHARED_CONF`, then `BUILD_CONF` (old name), then

@@ -8,7 +8,7 @@
 #  for every key). build-templates.sh puts the host defaults from shared.conf
 #  (DISTRO_VER, DISK_STOR, NET_BRIDGE, VLAN, CLOUD_USER_DEFAULT, SSH_KEY, CLOUD_PASSWORD from CI_PASSWORD) before
 #  it, so anything set here wins. It then appends the payloads, plus any of
-#  libsasl2-modules, unattended-upgrades and zsh missing from EXTRA_VIRT_PKGS.
+#  libsasl2-modules, unattended-upgrades, zsh, git and wget missing from EXTRA_VIRT_PKGS.
 #  No secrets here: they belong in shared.conf.
 # =============================================================================
 
