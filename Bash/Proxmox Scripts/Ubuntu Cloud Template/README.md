@@ -164,7 +164,7 @@ Other forms:
 
 ```bash
 ./build-templates.sh --init
-./build-templates.sh base|extras|desktop|all
+./build-templates.sh base|extras|desktop|all   # all = the three, then every profile of your own
 ./build-templates.sh <name>          # any profiles/<name>.conf of your own
 ./build-templates.sh --generate-only
 ./build-templates.sh extras -- --unattended --vmid 53000 --auto-vmid --template
@@ -194,7 +194,8 @@ folder.
 Any `profiles/<name>.conf` can be built by name (lowercase letters, digits,
 `-` and `_`; `all` is reserved): `./build-templates.sh <name>`. It gets the
 same payloads and shared settings as the three built-in templates. `all`
-still means base, extras and desktop only. Give each profile its own
+builds base, extras and desktop, then every other profile in the folder (a
+`--rebuild` replaces those templates too). Give each profile its own
 `VMID_DEFAULT` and `TEMPL_NAME_DEFAULT`.
 
 `--verify` runs the checks of one built-in profile on a custom one. Set
