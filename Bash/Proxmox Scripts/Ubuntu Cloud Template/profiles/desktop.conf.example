@@ -17,7 +17,7 @@ TEMPL_NAME_DEFAULT="ubuntu-2604-desktop"
 VMID_DEFAULT="52002"
 TAG="template;ubuntu;desktop"
 # The extras packages. DESKTOP=yes adds the GNOME ones itself.
-EXTRA_VIRT_PKGS="aptitude,auto-apt-proxy,libsasl2-modules,tuned,tuned-utils,unattended-upgrades,zsh,acl,bind9-dnsutils,cifs-utils,curl,git,htop,needrestart,net-tools,plocate,unzip"
+EXTRA_VIRT_PKGS="aptitude,auto-apt-proxy,curl,git,libsasl2-modules,tuned,tuned-utils,unattended-upgrades,wget,zsh,acl,bind9-dnsutils,cifs-utils,htop,needrestart,net-tools,plocate,unzip"
 CONVERT_TO_TEMPLATE="yes"
 
 # The stock root has ~1-2 GB free: grow first so the installs always fit.

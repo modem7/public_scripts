@@ -198,10 +198,10 @@ TEMPLATES
   Name, tags, packages and VM settings come from profiles/<target>.conf.
   The .example profiles give:
   base      ubuntu-2604-base, VMID 52000. Server. aptitude, auto-apt-proxy,
-            libsasl2-modules, tuned, tuned-utils, unattended-upgrades, zsh.
+            curl, git, libsasl2-modules, tuned, tuned-utils, unattended-upgrades,
+            wget, zsh.
   extras    ubuntu-2604-extras, VMID 52001. base plus admin tools: acl, bind9-dnsutils,
-            cifs-utils, curl, git, htop, needrestart, net-tools, plocate,
-            unzip.
+            cifs-utils, htop, needrestart, net-tools, plocate, unzip.
   desktop   ubuntu-2604-desktop, VMID 52002. extras plus GNOME and RDP. Keeps snapd.
             4096 MB RAM, 40G disk.
   All three get: Postfix (relay set by MAIL_RELAY), an ansible user with

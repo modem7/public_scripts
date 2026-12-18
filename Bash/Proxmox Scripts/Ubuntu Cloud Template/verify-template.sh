@@ -41,9 +41,9 @@ EXPECT_JOURNAL_MAX_MB="${VERIFY_JOURNAL_MAX_MB-1024}"       # empty = OS default
 EXPECT_JOURNAL_PERCENT="${VERIFY_JOURNAL_PERCENT-10}"
 EXPECT_TUNED="virtual-guest"
 
-PKGS_CORE="aptitude auto-apt-proxy tuned tuned-utils unattended-upgrades zsh git wget
+PKGS_CORE="aptitude auto-apt-proxy tuned tuned-utils unattended-upgrades zsh curl git wget
            qemu-guest-agent cloud-init cloud-utils cloud-guest-utils postfix bsd-mailx"
-PKGS_TOOLS="acl bind9-dnsutils cifs-utils curl htop needrestart net-tools plocate unzip"
+PKGS_TOOLS="acl bind9-dnsutils cifs-utils htop needrestart net-tools plocate unzip"
 PKGS_DESKTOP="ubuntu-desktop-minimal gnome-remote-desktop openssl"
 # Dropped on purpose; should NOT be installed.
 PKGS_DROPPED="resolvconf tuned-utils-systemtap mlocate"
