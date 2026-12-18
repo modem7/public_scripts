@@ -160,6 +160,7 @@ Other forms:
 ```bash
 ./build-templates.sh --init
 ./build-templates.sh base|extras|desktop|all
+./build-templates.sh <name>          # any profiles/<name>.conf of your own
 ./build-templates.sh --generate-only
 ./build-templates.sh extras -- --unattended --vmid 53000 --auto-vmid --template
 ./build-templates.sh all --verify --send-test-mail you@example.com
@@ -180,6 +181,25 @@ passed on as it is, even `--rebuild`, `--verify`, `--keep` or
 a config file or profiles. So does `--init`, which takes no other options.
 
 `--generate-only` writes the profiles and payloads without building anything.
+It covers base, extras, desktop and every other `profiles/*.conf` in the
+folder.
+
+### Your own profiles
+
+Any `profiles/<name>.conf` can be built by name (lowercase letters, digits,
+`-` and `_`; `all` is reserved): `./build-templates.sh <name>`. It gets the
+same payloads and shared settings as the three built-in templates. `all`
+still means base, extras and desktop only. Give each profile its own
+`VMID_DEFAULT` and `TEMPL_NAME_DEFAULT`.
+
+`--verify` runs the checks of one built-in profile on a custom one. Set
+`VERIFY_AS="base"`, `"extras"` or `"desktop"` in the profile (default
+`base`, which every template satisfies).
+
+The profile is copied to the output folder before it is used, so a hook path
+in `UPLOAD_FILES`, `CUSTOMIZE_SCRIPTS` or `FIRSTBOOT_SCRIPTS` that is
+relative is looked up there, not next to your profile. Use absolute paths in
+profiles of your own.
 The default arguments passed to the generic script are
 `--unattended --template --vmid <VMID_DEFAULT> --auto-vmid`, with each
 profile's own `VMID_DEFAULT` (52000 if it has none). Any create-script args
