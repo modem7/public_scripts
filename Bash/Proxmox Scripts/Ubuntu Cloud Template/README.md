@@ -119,7 +119,9 @@ Two kinds of file:
   key, mail relay, unattended upgrades mail, dotfiles, WakaTime, login
   shell, needrestart, Pro adverts and the journald cap. Also a block of host
   defaults (`DISTRO_VER`, `DISK_STOR`, `NET_BRIDGE`, `VLAN`, `CI_USER`,
-  `CI_SSH_KEY`, `CI_PASSWORD`) used by every template unless its profile sets them.
+  `CI_SSH_KEY`, `CI_PASSWORD`, `APT_PROXY`) used by every template unless its profile
+  sets them. `APT_PROXY` (`http://host:port`, blank = none) is an apt cache used only
+  while the image is built; it is removed before the image is finished.
   It holds secrets.
   The dotfiles are just `.zshenv`, the zshgen bootstrap from
   <https://github.com/modem7/dotfiles>. On the first zsh login it generates
