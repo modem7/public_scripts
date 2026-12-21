@@ -128,6 +128,7 @@ REMOVE_SNAPD="no"                 # yes = uninstall snapd (if present) and pin i
 DISABLE_IPV6="no"                 # yes = turn IPv6 off inside the container
 PIP_BREAK_SYSTEM_PACKAGES="no"    # yes = let pip install system-wide (/etc/pip.conf)
 SUDO_COREDUMP_FIX="no"            # yes = "Set disable_coredump false" in /etc/sudo.conf
+SSH_SOCKET_OFF="no"                # yes = run ssh.service, not ssh.socket (if SSH refuses connections on Ubuntu 24.04+)
 KEYCTL="0"                        # 1 = allow keyctl(); Docker in an unprivileged container needs it
 
 # =============================================================================

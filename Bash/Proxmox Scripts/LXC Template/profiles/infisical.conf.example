@@ -1,0 +1,50 @@
+# =============================================================================
+#  Example profile: Infisical (self-hosted secrets manager) LXC template
+#
+#  ./create-lxc.sh --config profiles/infisical.conf --template --ctid 53027
+#  Then clone it, start the clone and run, inside it:
+#      infisical-init https://infisical.example.com
+#
+#  The template holds Docker and a pinned compose file but NO secrets:
+#  infisical-init creates them per clone. See scripts/install-infisical.sh.
+#  Needs 'ubuntu-26.04.conf.example' values for users and keys: copy them.
+# =============================================================================
+
+OS_TEMPLATE="ubuntu-26.04"
+TEMPLATE_STOR=""
+CT_NAME="infisical-lxc-template"
+TAG="lxc;template;infisical"
+CTID_DEFAULT="53027"
+
+# Postgres, Redis and the backend: 2 cores, 4 GB, room for the database.
+CORES="2"
+MEM="4096"
+SWAP="512"
+DISK_SIZE="20G"
+
+# Docker in an unprivileged container.
+UNPRIVILEGED="1"
+NESTING="1"
+KEYCTL="1"
+
+ADMIN_USER="alex"
+ADMIN_SSH_KEY="ssh-ed25519 AAAA... you@example"
+ZSH_DOTFILES="yes"
+DOTFILES_URLS=(
+    "https://raw.githubusercontent.com/<you>/dotfiles/master/.zshrc"
+    "https://raw.githubusercontent.com/<you>/dotfiles/master/.zshenv"
+)
+
+UNATTENDED_UPGRADES="yes"
+UU_EXTRA_ORIGINS=(
+    'origin=Docker,archive=${distro_codename}'
+)
+REMOVE_SNAPD="yes"
+SUDO_COREDUMP_FIX="yes"
+
+PROVISION_SCRIPTS=(
+    "../scripts/install-docker.sh"
+    "../scripts/install-infisical.sh"
+)
+
+CONVERT_TO_TEMPLATE="yes"

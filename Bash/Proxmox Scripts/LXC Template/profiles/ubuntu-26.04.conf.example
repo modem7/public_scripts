@@ -1,0 +1,40 @@
+# =============================================================================
+#  Example profile: Ubuntu 26.04 LTS base template for create-lxc.sh
+#
+#  cp profiles/ubuntu-26.04.conf.example profiles/ubuntu-26.04.conf   (edit it)
+#  ./create-lxc.sh --config profiles/ubuntu-26.04.conf --template \
+#      --ctid 53026 --admin-user alex            # or: --admin-user root
+#
+#  Only values that differ from the script's defaults are set. See
+#  ../profile.conf.example for every key.
+#  Keys are public keys. The .gitignore ignores *.conf: keep real ones private.
+# =============================================================================
+
+OS_TEMPLATE="ubuntu-26.04"
+TEMPLATE_STOR=""                  # storage that holds container templates; blank = "local"
+CT_NAME="ubuntu-2604-lxc-template"
+TAG="lxc;template;ubuntu"
+CTID_DEFAULT="53026"
+
+# Who logs in and uses sudo. --admin-user overrides this per run:
+#   a name = that user, passwordless sudo; "root" = root only.
+ADMIN_USER="alex"
+ADMIN_SSH_KEY="ssh-ed25519 AAAA... you@example"
+ROOT_SSH_KEY=""                   # blank = root is reached with 'pct enter'
+ANSIBLE_USER=""
+ANSIBLE_SSH_KEY=""
+
+ZSH_DOTFILES="yes"
+DOTFILES_URLS=(
+    "https://raw.githubusercontent.com/<you>/dotfiles/master/.zshrc"
+    "https://raw.githubusercontent.com/<you>/dotfiles/master/.zshenv"
+)
+
+UNATTENDED_UPGRADES="yes"
+REMOVE_SNAPD="yes"
+DISABLE_IPV6="yes"
+SUDO_COREDUMP_FIX="yes"
+PIP_BREAK_SYSTEM_PACKAGES="yes"
+SSH_SOCKET_OFF="no"               # "yes" if SSH refuses connections until ssh.service is enabled
+
+CONVERT_TO_TEMPLATE="yes"

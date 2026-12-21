@@ -29,7 +29,7 @@
 #    See "OPTIONAL FEATURES" below.
 #    ANSIBLE_USER, ADMIN_USER, ROOT_SSH_KEY, ZSH_DOTFILES, POSTFIX_RELAY,
 #    UNATTENDED_UPGRADES (+ UU_*), REMOVE_SNAPD, DISABLE_IPV6,
-#    PIP_BREAK_SYSTEM_PACKAGES, SUDO_COREDUMP_FIX, KEYCTL.
+#    PIP_BREAK_SYSTEM_PACKAGES, SUDO_COREDUMP_FIX, SSH_SOCKET_OFF, KEYCTL.
 #    All are off by default.
 #
 #    Hooks, to add your own changes without editing this script:
@@ -210,6 +210,11 @@ PIP_BREAK_SYSTEM_PACKAGES="no"
 SUDO_COREDUMP_FIX="no"
 # 1 = allow keyctl(). Docker inside an unprivileged container needs it.
 KEYCTL="0"
+# yes = turn off ssh.socket and run ssh.service directly. Ubuntu 24.04+
+#       starts sshd by socket activation, which in some containers leaves
+#       SSH refusing connections. Try this if SSH works only after a manual
+#       "systemctl enable --now ssh.service".
+SSH_SOCKET_OFF="no"
 
 # --- Hooks ---
 # Your own changes, without editing this script. Relative paths are looked
@@ -419,6 +424,7 @@ PRINT_GUEST="no"         # yes = print the in-container setup script and exit
 # These CLI values must beat anything in the profile, so hold them aside.
 _CLI_CONVERT_TO_TEMPLATE=""
 _CLI_CT_NAME=""
+_CLI_ADMIN_USER=""
 
 usage() {
     cat <<EOF
@@ -429,6 +435,10 @@ PROFILE
                       a copy of profile.conf.example.
                       Relative paths are looked up next to this script.
   --name <name>       Set the container hostname. Skips that prompt.
+  --admin-user <name> Who logs in and uses sudo, whatever the profile says:
+                      a user name (key from ADMIN_SSH_KEY, else ROOT_SSH_KEY),
+                      or "root" for no extra account (key from ROOT_SSH_KEY,
+                      else ADMIN_SSH_KEY).
 
 CONTAINER ID
   --ctid <id>         Use exactly this ID. Stops if it is already taken.
@@ -494,6 +504,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --config)             _need_arg "$@"; CONFIG_FILE="$2"; shift 2 ;;
         --name)               _need_arg "$@"; _CLI_CT_NAME="$2"; shift 2 ;;
+        --admin-user)         _need_arg "$@"; _CLI_ADMIN_USER="$2"; shift 2 ;;
         --ctid|--vmid)        _need_arg "$@"; CTID_FLAG="$2"; shift 2 ;;
         --auto-ctid|--auto-vmid) AUTO_CTID="yes"; shift ;;
         --unattended)         UNATTENDED="yes"; shift ;;
@@ -547,6 +558,17 @@ CONFIG_DIR="$SCRIPT_DIR"
 # CLI beats profile.
 CONVERT_TO_TEMPLATE="${_CLI_CONVERT_TO_TEMPLATE:-${CONVERT_TO_TEMPLATE:-}}"
 [[ -n "$_CLI_CT_NAME" ]] && CT_NAME="$_CLI_CT_NAME"
+if [[ -n "$_CLI_ADMIN_USER" ]]; then
+    if [[ "$_CLI_ADMIN_USER" == "root" ]]; then
+        # root only: no extra account, and root takes the admin's key.
+        [[ -n "$ROOT_SSH_KEY" ]] || ROOT_SSH_KEY="$ADMIN_SSH_KEY"
+        ADMIN_USER=""
+        ADMIN_SSH_KEY=""
+    else
+        [[ -n "$ADMIN_SSH_KEY" ]] || ADMIN_SSH_KEY="$ROOT_SSH_KEY"
+        ADMIN_USER="$_CLI_ADMIN_USER"
+    fi
+fi
 CTID=""
 [[ -n "$CTID_FLAG" ]] && CTID="$CTID_FLAG"
 
@@ -1150,6 +1172,7 @@ _prompt_tweaks() {
     _ask_yes_no "Turn IPv6 off inside the container?" "$DISABLE_IPV6";          DISABLE_IPV6="$ANS"
     _ask_yes_no "Let pip install system-wide?" "$PIP_BREAK_SYSTEM_PACKAGES";    PIP_BREAK_SYSTEM_PACKAGES="$ANS"
     _ask_yes_no "Apply the sudo 'disable_coredump' fix?" "$SUDO_COREDUMP_FIX";  SUDO_COREDUMP_FIX="$ANS"
+    _ask_yes_no "Run ssh.service instead of ssh.socket?" "$SSH_SOCKET_OFF";     SSH_SOCKET_OFF="$ANS"
 
     if [[ "$UNPRIVILEGED" == "1" ]]; then
         local cur="no"
@@ -1209,7 +1232,7 @@ _check_0_1() {
 validate_features() {
     local v
     for v in APT_UPGRADE ZSH_DOTFILES POSTFIX_RELAY UNATTENDED_UPGRADES UU_INCLUDE_UPDATES \
-             REMOVE_SNAPD DISABLE_IPV6 PIP_BREAK_SYSTEM_PACKAGES SUDO_COREDUMP_FIX; do
+             REMOVE_SNAPD DISABLE_IPV6 PIP_BREAK_SYSTEM_PACKAGES SUDO_COREDUMP_FIX SSH_SOCKET_OFF; do
         _check_yes_no "$v"
     done
     for v in UNPRIVILEGED NESTING KEYCTL START_ON_BOOT; do
@@ -1335,6 +1358,7 @@ _features_summary() {
     _is_yes "$DISABLE_IPV6"                 && on+=("no IPv6")
     _is_yes "$PIP_BREAK_SYSTEM_PACKAGES"    && on+=("pip system-wide")
     _is_yes "$SUDO_COREDUMP_FIX"            && on+=("sudo coredump fix")
+    _is_yes "$SSH_SOCKET_OFF"               && on+=("ssh.service (no socket)")
     [[ ${#UPLOAD_FILES[@]} -gt 0 ]]         && on+=("${#UPLOAD_FILES[@]} uploaded file(s)")
     [[ ${#PROVISION_SCRIPTS[@]} -gt 0 ]]    && on+=("${#PROVISION_SCRIPTS[@]} hook script(s)")
     if [[ ${#on[@]} -eq 0 ]]; then
@@ -1532,6 +1556,7 @@ REMOVE_SNAPD=$(_conf_val "$REMOVE_SNAPD")
 DISABLE_IPV6=$(_conf_val "$DISABLE_IPV6")
 PIP_BREAK_SYSTEM_PACKAGES=$(_conf_val "$PIP_BREAK_SYSTEM_PACKAGES")
 SUDO_COREDUMP_FIX=$(_conf_val "$SUDO_COREDUMP_FIX")
+SSH_SOCKET_OFF=$(_conf_val "$SSH_SOCKET_OFF")
 KEYCTL=$(_conf_val "$KEYCTL")
 
 # --- Hooks (relative paths are looked up next to this profile) ---
@@ -1652,7 +1677,8 @@ GUEST_VARS=(
     ZSH_DOTFILES DOTFILES_URLS
     POSTFIX_RELAY POSTFIX_RELAYHOST POSTFIX_USER POSTFIX_PASS MAIL_DOMAIN
     UNATTENDED_UPGRADES UU_INCLUDE_UPDATES UU_MAIL UU_AUTO_REBOOT UU_REBOOT_TIME UU_EXTRA_ORIGINS
-    REMOVE_SNAPD DISABLE_IPV6 PIP_BREAK_SYSTEM_PACKAGES SUDO_COREDUMP_FIX
+    REMOVE_SNAPD DISABLE_IPV6 PIP_BREAK_SYSTEM_PACKAGES SUDO_COREDUMP_FIX SSH_SOCKET_OFF
+    ROOT_SSH_KEY
 )
 
 # The guest functions are only ever called from the generated script.
@@ -1845,8 +1871,9 @@ guest_add_user() {
 }
 
 guest_users() {
-    [[ -n "$ANSIBLE_USER" || -n "$ADMIN_USER" ]] || return 0
+    [[ -n "$ANSIBLE_USER" || -n "$ADMIN_USER" || -n "$ROOT_SSH_KEY" ]] || return 0
     header "Users"
+    # Also for a root-only key: without sshd the key would never be used.
     guest_apt install sudo openssh-server
 
     if [[ -n "$ANSIBLE_USER" ]]; then
@@ -1857,6 +1884,12 @@ guest_users() {
         _is_yes "$ZSH_DOTFILES" && shell="$(command -v zsh)"
         guest_add_user "$ADMIN_USER" "$shell" no "$ADMIN_SSH_KEY"
         usermod -aG sudo "$ADMIN_USER"
+    fi
+
+    if _is_yes "$SSH_SOCKET_OFF"; then
+        systemctl disable ssh.socket 2>/dev/null || true
+        systemctl enable ssh.service
+        success "sshd runs as ssh.service (ssh.socket off)."
     fi
 }
 
