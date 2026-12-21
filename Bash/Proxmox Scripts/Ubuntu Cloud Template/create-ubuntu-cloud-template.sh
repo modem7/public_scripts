@@ -155,6 +155,14 @@ TAG="template"
 #  Everything is applied offline by virt-customize.
 # =============================================================================
 
+# Apt cache (apt-cacher-ng, squid-deb-proxy, ...) used only while the image is
+# built: --update and --install download through it, then the setting is
+# removed so the image keeps no hard-coded address. Clones that have
+# auto-apt-proxy installed still find a cache on their own network.
+# Format: http://host:port. Blank = download straight from the mirrors.
+# OS default = no proxy -> "".
+APT_PROXY=""
+
 # yes = uninstall snapd and pin it (priority -10) so apt never reinstalls it.
 # no  = leave snapd alone.
 # OS default = snapd installed -> "no".
@@ -1670,6 +1678,8 @@ validate_features() {
     done
 
     # Values that end up in commands run inside the image: keep them plain.
+    [[ -z "$APT_PROXY" || "$APT_PROXY" =~ ^https?://[A-Za-z0-9._:-]+(:[0-9]+)?(/[A-Za-z0-9._/-]*)?$ ]] \
+        || die "Invalid APT_PROXY '$APT_PROXY' in config. Use http://host:port, or blank."
     if _is_yes "$SET_X11"; then
         [[ "$LOCAL_LANG" =~ ^[A-Za-z0-9_.@-]+$ ]] || die "Invalid LOCAL_LANG '$LOCAL_LANG' in config."
         [[ "$X11_LAYOUT" =~ ^[A-Za-z0-9_,+-]+$ ]] || die "Invalid X11_LAYOUT '$X11_LAYOUT' in config."
@@ -1762,6 +1772,8 @@ disk=${root%"$part"}
 disk=${disk%p}
 growpart "$disk" "$part" || [ $? -eq 1 ]
 resize2fs "$root"'
+
+_APT_PROXY_CONF="/etc/apt/apt.conf.d/00build-proxy"
 
 _SNAPD_PIN='# Managed by create-ubuntu-cloud-template.sh (REMOVE_SNAPD=yes)
 Package: snapd
@@ -1906,6 +1918,13 @@ EOF
         fi
     fi
 
+    # Build-time apt proxy: first, so --update and --install use it.
+    # Removed again before apt-get clean (see the end of this function).
+    if [[ -n "$APT_PROXY" ]]; then
+        info "Using apt proxy for the build: $APT_PROXY"
+        vc_args+=(--write "$_APT_PROXY_CONF:Acquire::http::Proxy \"${APT_PROXY}\";")
+    fi
+
     vc_args+=(--update)
 
     # Before the installs, so nothing can pull snapd back in.
@@ -2000,6 +2019,8 @@ EOF
     done
     for entry in "${FIRSTBOOT_SCRIPTS[@]}"; do vc_args+=(--firstboot "$entry"); done
     vc_args+=("${EXTRA_VC_ARGS[@]}")
+
+    [[ -n "$APT_PROXY" ]] && vc_args+=(--delete "$_APT_PROXY_CONF")
 
     vc_args+=(
         --run-command "apt-get clean"
@@ -2357,6 +2378,7 @@ X11_MODEL=$(_conf_val "$X11_MODEL")
 TZ=$(_conf_val "$TZ")
 
 # --- Optional build features (no prompts; see the script header) ---
+APT_PROXY=$(_conf_val "$APT_PROXY")
 REMOVE_SNAPD=$(_conf_val "$REMOVE_SNAPD")
 DISABLE_IPV6=$(_conf_val "$DISABLE_IPV6")
 TUNED_PROFILE=$(_conf_val "$TUNED_PROFILE")

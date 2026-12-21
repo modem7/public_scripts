@@ -27,6 +27,7 @@ DISK_STOR=""           # blank = the host's only VM-disk storage (local-lvm or
                        # local-zfs). Set it only if the host has several.
 NET_BRIDGE="vmbr0"
 VLAN=""                # blank = no VLAN tag
+APT_PROXY=""           # apt cache used while the image is built, e.g. "http://apt-cache.lan:3142"; blank = none
 CI_USER="ubuntu"                             # cloud-init login name
 CI_SSH_KEY="github.com/<your-github-user>"   # cloud-init user's key(s), or the key itself
 CI_PASSWORD=""                               # blank = generated each build

@@ -73,6 +73,7 @@ DISTRO_VER="resolute"
 DISK_STOR=""                       # blank = the host's only VM-disk storage (local-lvm / local-zfs)
 NET_BRIDGE="vmbr0"
 VLAN=""
+APT_PROXY=""                       # blank = none; http://host:port apt cache used only during the build
 CI_USER="ubuntu"                   # cloud-init login name; written as CLOUD_USER_DEFAULT
 CI_SSH_KEY=""                      # cloud-init user's key(s), or "github.com/<user>"; written as SSH_KEY
 CI_PASSWORD=""                     # blank = generated each build, shown at the end
@@ -282,6 +283,7 @@ CONFIG
     DISK_STOR            blank = the host's only VM-disk storage
     NET_BRIDGE           vmbr0
     VLAN                 blank
+    APT_PROXY            blank = none (http://host:port, used only while the image is built)
     CI_USER              ubuntu (cloud-init login name)
     CI_SSH_KEY           blank (key(s), or github.com/<user>)
     CI_PASSWORD          blank = generated each build, shown at the end
@@ -942,6 +944,7 @@ DISTRO_VER=$(q "$DISTRO_VER")
 DISK_STOR=$(q "$DISK_STOR")
 NET_BRIDGE=$(q "$NET_BRIDGE")
 VLAN=$(q "$VLAN")
+APT_PROXY=$(q "$APT_PROXY")
 CLOUD_USER_DEFAULT=$(q "$CI_USER")
 SSH_KEY=$(q "$CI_SSH_KEY")
 $( [[ -n "$CI_PASSWORD" ]] && echo "CLOUD_PASSWORD=$(q "$CI_PASSWORD")" )
