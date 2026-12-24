@@ -15,7 +15,7 @@ The scripts most worth your time. Read a script before you run it: most need roo
 
 | Script | What it does | Runs on |
 | --- | --- | --- |
-| [Ubuntu Cloud Template](Bash/Proxmox%20Scripts/Ubuntu%20Cloud%20Template/) | Builds Ubuntu cloud-init VM templates from per-template profiles, then verifies a clone of each | Proxmox VE host |
+| [Ubuntu Cloud Template](Bash/Proxmox%20Scripts/Ubuntu%20Cloud%20Template/) | Builds Ubuntu cloud-init VM templates from per-template profiles; `--verify` checks a clone of each | Proxmox VE host |
 | [create-lxc.sh](Bash/Proxmox%20Scripts/LXC%20Template/create-lxc.sh) | Creates and sets up an Ubuntu or Debian container, or turns it into a template | Proxmox VE host |
 | [zfs-tune.sh](Bash/Proxmox%20Scripts/zfs-tune.sh) | Applies ZFS performance tuning, with a dry run, a confirmation step and a rollback script | Proxmox VE host |
 | [vm-disk-triage.sh](Bash/Server%20scripts/vm-disk-triage.sh) | Read-only report of what is filling the disk on a Docker host | Linux |
