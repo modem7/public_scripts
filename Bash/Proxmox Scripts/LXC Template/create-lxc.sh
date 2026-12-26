@@ -1,6 +1,6 @@
 #!/bin/bash
 # =============================================================================
-#  Proxmox LXC Creator (Ubuntu / Debian)
+#  Proxmox LXC Creator (Ubuntu / Debian / Kali)
 # =============================================================================
 #
 #  Author:   Alex Lane (modem7) - https://github.com/modem7
@@ -16,8 +16,9 @@
 #  SPDX-License-Identifier: MIT
 #
 #  WHAT IT DOES
-#    Builds an Ubuntu or Debian container (LXC) on a Proxmox VE host.
-#    1. Downloads the official Proxmox container template (pveam).
+#    Builds an Ubuntu, Debian or Kali container (LXC) on a Proxmox VE host.
+#    1. Downloads the official Proxmox container template (pveam), or for
+#       Kali the signed image from images.linuxcontainers.org.
 #    2. Creates the container and starts it.
 #    3. Sets it up from the host: updates, packages, locale, time zone,
 #       plus any optional features you switch on in a profile.
@@ -97,7 +98,8 @@ SCRIPT_NAME="$(basename "${BASH_SOURCE[0]}")"
 
 # --- Operating system ---
 # "<distro>-<version>" as Proxmox names its templates, e.g. "ubuntu-24.04",
-# "debian-13". Blank = choose from a menu.
+# "debian-13". "kali-current" = newest Kali image (not in the menu).
+# Blank = choose from a menu.
 OS_TEMPLATE=""
 
 # --- Storage ---
@@ -592,6 +594,7 @@ on_exit() {
     local rc=$?
     trap - EXIT ERR INT TERM
     [[ -n "$TMP_DIR" ]] && rm -rf "$TMP_DIR"
+    [[ -n "$KALI_PART" ]] && rm -f "$KALI_PART"
     (( rc == 0 )) && return 0
 
     [[ -n "$LAST_ERR_LINE" ]] && error "Command failed at line $LAST_ERR_LINE (exit code $rc)."
@@ -676,10 +679,91 @@ select_template_storage() {
     fi
 }
 
+# =============================================================================
+#  KALI (opt-in: OS_TEMPLATE="kali-current")
+#  Proxmox has no Kali template, so it comes from images.linuxcontainers.org.
+#  That server keeps a build for a few days only, so the newest one is looked
+#  up on each run. The download is kept only if its SHA256SUMS is signed by
+#  the key below and the file matches it.
+# =============================================================================
+KALI_SERVER="https://images.linuxcontainers.org"
+# "LXC pre-built images <lxc-devel@lists.linuxcontainers.org>"
+KALI_KEY_FPR="E7FB0CAEC8173D669066514CBAEFF88C22F6E216"
+KALI_KEY_URL="https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0x${KALI_KEY_FPR}"
+KALI_BUILD_PATH=""       # e.g. /images/kali/current/amd64/default/20261225_17:14/
+KALI_PART=""             # download in progress, removed on failure
+
+_fetch() { curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 30 "$@"; }
+
+# Newest build path for an architecture, from the server's index on stdin.
+_kali_latest() {
+    awk -F';' -v a="$1" '$1=="kali" && $2=="current" && $3==a && $4=="default" {print $6}' \
+        | grep -xE "/images/kali/current/$1/default/[0-9]{8}_[0-9]{2}:[0-9]{2}/" \
+        | sort | tail -n 1 || true
+}
+
+select_kali() {
+    command -v curl &>/dev/null && command -v gpg &>/dev/null \
+        || die "A Kali build needs curl and gpg on this host."
+    info "Looking up the newest Kali image..."
+    local index build
+    index="$(_fetch --max-time 120 "$KALI_SERVER/meta/1.0/index-system")" \
+        || die "Could not fetch the image list from $KALI_SERVER."
+    KALI_BUILD_PATH="$(_kali_latest "$ARCH" <<< "$index")"
+    [[ -n "$KALI_BUILD_PATH" ]] || die "No Kali image for $ARCH on $KALI_SERVER."
+
+    build="${KALI_BUILD_PATH%/}"
+    build="${build##*/}"
+    TEMPLATE_FILE="kali-current-default_${build//:/}_${ARCH}.tar.xz"
+    OS_DISTRO="kali"
+    OS_VER="current"
+    OS_NAME="Kali (rolling)"
+    success "OS: $OS_NAME ($TEMPLATE_FILE on $TEMPLATE_STOR)"
+}
+
+download_kali() {
+    local path url work status want got
+    path="$(pvesm path "$TEMPLATE_STOR:vztmpl/$TEMPLATE_FILE")" \
+        || die "Storage '$TEMPLATE_STOR' gives no file path for a template. Use a directory storage."
+    url="$KALI_SERVER$KALI_BUILD_PATH"
+    work="$TMP_DIR/kali"
+    mkdir -m 700 "$work" "$work/gnupg"
+
+    _fetch --max-time 120 -o "$work/SHA256SUMS" "${url}SHA256SUMS" \
+        && _fetch --max-time 120 -o "$work/SHA256SUMS.asc" "${url}SHA256SUMS.asc" \
+        || die "Could not fetch the Kali checksums from $url"
+    _fetch --max-time 120 -o "$work/key.asc" "$KALI_KEY_URL" \
+        || die "Could not fetch the image signing key from the keyserver."
+
+    GNUPGHOME="$work/gnupg" gpg --batch --quiet --import "$work/key.asc" 2>/dev/null \
+        || die "Could not import the image signing key."
+    status="$(GNUPGHOME="$work/gnupg" gpg --batch --status-fd 1 --verify \
+        "$work/SHA256SUMS.asc" "$work/SHA256SUMS" 2>/dev/null)" \
+        || die "Bad signature on the Kali SHA256SUMS. Nothing was downloaded."
+    grep -q "^\[GNUPG:\] VALIDSIG $KALI_KEY_FPR " <<< "$status" \
+        || die "Kali SHA256SUMS is not signed by $KALI_KEY_FPR. Nothing was downloaded."
+
+    want="$(awk '$2=="rootfs.tar.xz" {print $1}' "$work/SHA256SUMS")"
+    [[ -n "$want" ]] || die "No checksum for rootfs.tar.xz in SHA256SUMS."
+
+    mkdir -p "${path%/*}"
+    KALI_PART="${path}.part"
+    _fetch -o "$KALI_PART" "${url}rootfs.tar.xz" || die "Kali image download failed."
+    got="$(sha256sum "$KALI_PART" | awk '{print $1}')"
+    [[ "$got" == "$want" ]] || die "Kali image does not match its signed checksum."
+    mv -f "$KALI_PART" "$path"
+    KALI_PART=""
+}
+
 select_os() {
     header "Operating System"
     ARCH="$(dpkg --print-architecture)"
     select_template_storage
+
+    if [[ "$OS_TEMPLATE" == "kali-current" ]]; then
+        select_kali
+        return
+    fi
 
     info "Refreshing the Proxmox template list..."
     pveam update &>/dev/null \
@@ -734,8 +818,12 @@ download_template() {
         success "Already downloaded: $TEMPLATE_FILE"
         return
     fi
-    # pveam checks the download against Proxmox's published checksum.
-    pveam download "$TEMPLATE_STOR" "$TEMPLATE_FILE"
+    if [[ "$OS_DISTRO" == "kali" ]]; then
+        download_kali
+    else
+        # pveam checks the download against Proxmox's published checksum.
+        pveam download "$TEMPLATE_STOR" "$TEMPLATE_FILE"
+    fi
     success "Downloaded: $TEMPLATE_FILE"
 }
 
