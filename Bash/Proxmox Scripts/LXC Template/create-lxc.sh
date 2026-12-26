@@ -71,7 +71,8 @@
 #                                   Keep profiles out of git (the .gitignore
 #                                   in this folder ignores *.conf).
 #    <storage>/template/cache/      The downloaded Proxmox template, reused
-#                                   on later runs.
+#                                   on later runs. Of Kali images, only the
+#                                   newest is kept.
 #
 #  TEMPLATES AND CLONES
 #    A template has no SSH host keys and no machine-id. Each clone makes
