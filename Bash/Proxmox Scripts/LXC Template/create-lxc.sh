@@ -710,7 +710,7 @@ _kali_latest() {
 
 # Kali images on the template storage, oldest build first.
 _kali_downloaded() {
-    pveam list "$TEMPLATE_STOR" 2>/dev/null \
+    pveam list "$TEMPLATE_STOR" \
         | awk 'NR>1 {sub(/^.*vztmpl\//, "", $1); print $1}' \
         | grep -xE "kali-current-default_[0-9]{8}_[0-9]{4}_${ARCH}\.tar\.xz" \
         | sort || true
