@@ -647,7 +647,7 @@ _storages_for() {
 # =============================================================================
 ARCH=""
 TEMPLATE_FILE=""         # e.g. debian-13-standard_13.1-2_amd64.tar.zst
-OS_DISTRO=""             # ubuntu | debian
+OS_DISTRO=""             # ubuntu | debian | kali
 OS_VER=""                # 24.04 | 13
 OS_NAME=""               # "Ubuntu 24.04"
 
@@ -693,7 +693,11 @@ KALI_KEY_URL="https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0
 KALI_BUILD_PATH=""       # e.g. /images/kali/current/amd64/default/20261225_17:14/
 KALI_PART=""             # download in progress, removed on failure
 
-_fetch() { curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 30 "$@"; }
+# A stalled mirror (under 1 KB/s for a minute) fails instead of hanging.
+_fetch() {
+    curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 30 \
+        --speed-limit 1024 --speed-time 60 "$@"
+}
 
 # Newest build path for an architecture, from the server's index on stdin.
 _kali_latest() {
@@ -722,7 +726,7 @@ select_kali() {
 }
 
 download_kali() {
-    local path url work status want got
+    local path url work status want got osr
     path="$(pvesm path "$TEMPLATE_STOR:vztmpl/$TEMPLATE_FILE")" \
         || die "Storage '$TEMPLATE_STOR' gives no file path for a template. Use a directory storage."
     url="$KALI_SERVER$KALI_BUILD_PATH"
@@ -740,7 +744,9 @@ download_kali() {
     status="$(GNUPGHOME="$work/gnupg" gpg --batch --status-fd 1 --verify \
         "$work/SHA256SUMS.asc" "$work/SHA256SUMS" 2>/dev/null)" \
         || die "Bad signature on the Kali SHA256SUMS. Nothing was downloaded."
-    grep -q "^\[GNUPG:\] VALIDSIG $KALI_KEY_FPR " <<< "$status" \
+    # GOODSIG is absent when the key or signature is expired or revoked.
+    grep -q '^\[GNUPG:\] GOODSIG ' <<< "$status" \
+        && grep -q "^\[GNUPG:\] VALIDSIG $KALI_KEY_FPR " <<< "$status" \
         || die "Kali SHA256SUMS is not signed by $KALI_KEY_FPR. Nothing was downloaded."
 
     want="$(awk '$2=="rootfs.tar.xz" {print $1}' "$work/SHA256SUMS")"
@@ -751,6 +757,9 @@ download_kali() {
     _fetch -o "$KALI_PART" "${url}rootfs.tar.xz" || die "Kali image download failed."
     got="$(sha256sum "$KALI_PART" | awk '{print $1}')"
     [[ "$got" == "$want" ]] || die "Kali image does not match its signed checksum."
+    # The signature does not name the image, so check what it is.
+    osr="$(tar -xJOf "$KALI_PART" ./usr/lib/os-release)" && grep -qx 'ID=kali' <<< "$osr" \
+        || die "The downloaded image is not Kali."
     mv -f "$KALI_PART" "$path"
     KALI_PART=""
 }
@@ -1979,6 +1988,10 @@ guest_users() {
         systemctl enable ssh.service
         success "sshd runs as ssh.service (ssh.socket off)."
     fi
+    # Kali installs services disabled: without this, no SSH after a reboot.
+    if [[ "${ID:-}" == "kali" ]]; then
+        systemctl enable --now ssh.service
+    fi
 }
 
 guest_postfix() {
@@ -1992,11 +2005,14 @@ postfix postfix/main_mailer_type select Internet Site
 postfix postfix/mailname string ${host}.${MAIL_DOMAIN}
 EOF
     guest_apt install postfix libsasl2-modules ca-certificates bsd-mailx
+    # Kali's Postfix has its own default map type (cdb), not hash.
+    local db="hash"
+    [[ "${ID:-}" == "kali" ]] && db="$(postconf -h default_database_type)"
 
     ( umask 077
       printf '%s %s:%s\n' "$POSTFIX_RELAYHOST" "$POSTFIX_USER" "$POSTFIX_PASS" > /etc/postfix/sasl_passwd )
-    postmap /etc/postfix/sasl_passwd
-    chmod 0600 /etc/postfix/sasl_passwd /etc/postfix/sasl_passwd.db
+    postmap "${db}:/etc/postfix/sasl_passwd"
+    chmod 0600 /etc/postfix/sasl_passwd /etc/postfix/sasl_passwd.*
 
     postconf -e "mydestination=\$myhostname, localhost.${MAIL_DOMAIN}, localhost"
     postconf -e "mynetworks=127.0.0.0/8"
@@ -2004,7 +2020,7 @@ EOF
     postconf -e "relayhost=${POSTFIX_RELAYHOST}"
     postconf -e "smtp_sasl_auth_enable=yes"
     postconf -e "smtp_sasl_security_options=noanonymous"
-    postconf -e "smtp_sasl_password_maps=hash:/etc/postfix/sasl_passwd"
+    postconf -e "smtp_sasl_password_maps=${db}:/etc/postfix/sasl_passwd"
     postconf -e "smtp_tls_security_level=encrypt"
     postconf -e "smtp_tls_CAfile=/etc/ssl/certs/ca-certificates.crt"
     postconf -e "smtp_tls_session_cache_timeout=3600s"
@@ -2017,6 +2033,7 @@ EOF
     # ct-identity writes the sender maps from the current hostname.
     printf '%s\n' "$MAIL_DOMAIN" > /etc/ct-mail-domain
     /usr/local/sbin/ct-identity
+    [[ "${ID:-}" == "kali" ]] && systemctl enable postfix
     systemctl restart postfix
     success "Postfix relays through ${POSTFIX_RELAYHOST} as ${host}@${MAIL_DOMAIN}."
 }
@@ -2056,6 +2073,9 @@ guest_unattended_upgrades() {
         printf 'Unattended-Upgrade::Automatic-Reboot-Time "%s";\n' "$UU_REBOOT_TIME"
     } > /etc/apt/apt.conf.d/51unattended-upgrades
     success "Unattended upgrades on (/etc/apt/apt.conf.d/51unattended-upgrades)."
+    if [[ "${ID:-}" == "kali" ]]; then
+        warn "Kali has no security-only archive: nothing is upgraded unless UU_EXTRA_ORIGINS lists origin=Kali."
+    fi
 }
 
 # Always runs last: leave a tidy system.
