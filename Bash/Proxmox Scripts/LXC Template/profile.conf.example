@@ -24,7 +24,9 @@
 # "<distro>-<version>" as Proxmox names its templates: "debian-13",
 # "debian-12", "ubuntu-24.04", ...  See them with:  pveam available --section system
 # "kali-current" = the newest Kali image from images.linuxcontainers.org,
-# signature checked (Proxmox has none; it is not in the menu).
+# signature checked (Proxmox has none; it is not in the menu). If the server
+# gives none, the newest one already downloaded is used. A new download
+# removes older ones from the template storage.
 # Blank = choose from a menu (needs a terminal: set it for --unattended).
 OS_TEMPLATE="debian-13"
 

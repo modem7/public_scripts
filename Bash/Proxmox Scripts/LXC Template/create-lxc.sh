@@ -71,7 +71,8 @@
 #                                   Keep profiles out of git (the .gitignore
 #                                   in this folder ignores *.conf).
 #    <storage>/template/cache/      The downloaded Proxmox template, reused
-#                                   on later runs.
+#                                   on later runs. Of Kali images, only the
+#                                   newest is kept.
 #
 #  TEMPLATES AND CLONES
 #    A template has no SSH host keys and no machine-id. Each clone makes
@@ -684,7 +685,8 @@ select_template_storage() {
 #  Proxmox has no Kali template, so it comes from images.linuxcontainers.org.
 #  That server keeps a build for a few days only, so the newest one is looked
 #  up on each run. The download is kept only if its SHA256SUMS is signed by
-#  the key below and the file matches it.
+#  the key below and the file matches it. If the server has no build to give,
+#  the newest one already downloaded is used; a new download removes older ones.
 # =============================================================================
 KALI_SERVER="https://images.linuxcontainers.org"
 # "LXC pre-built images <lxc-devel@lists.linuxcontainers.org>"
@@ -706,19 +708,34 @@ _kali_latest() {
         | sort | tail -n 1 || true
 }
 
+# Kali images on the template storage, oldest build first.
+_kali_downloaded() {
+    pveam list "$TEMPLATE_STOR" \
+        | awk 'NR>1 {sub(/^.*vztmpl\//, "", $1); print $1}' \
+        | grep -xE "kali-current-default_[0-9]{8}_[0-9]{4}_${ARCH}\.tar\.xz" \
+        | sort || true
+}
+
 select_kali() {
     command -v curl &>/dev/null && command -v gpg &>/dev/null \
         || die "A Kali build needs curl and gpg on this host."
     info "Looking up the newest Kali image..."
-    local index build
-    index="$(_fetch --max-time 120 "$KALI_SERVER/meta/1.0/index-system")" \
-        || die "Could not fetch the image list from $KALI_SERVER."
-    KALI_BUILD_PATH="$(_kali_latest "$ARCH" <<< "$index")"
-    [[ -n "$KALI_BUILD_PATH" ]] || die "No Kali image for $ARCH on $KALI_SERVER."
+    local index="" build
+    KALI_BUILD_PATH=""
+    if index="$(_fetch --max-time 120 "$KALI_SERVER/meta/1.0/index-system")"; then
+        KALI_BUILD_PATH="$(_kali_latest "$ARCH" <<< "$index")"
+    fi
 
-    build="${KALI_BUILD_PATH%/}"
-    build="${build##*/}"
-    TEMPLATE_FILE="kali-current-default_${build//:/}_${ARCH}.tar.xz"
+    if [[ -n "$KALI_BUILD_PATH" ]]; then
+        build="${KALI_BUILD_PATH%/}"
+        build="${build##*/}"
+        TEMPLATE_FILE="kali-current-default_${build//:/}_${ARCH}.tar.xz"
+    else
+        TEMPLATE_FILE="$(_kali_downloaded | tail -n 1)"
+        [[ -n "$TEMPLATE_FILE" ]] \
+            || die "No Kali image for $ARCH from $KALI_SERVER, and none is downloaded on $TEMPLATE_STOR."
+        warn "No Kali image for $ARCH from $KALI_SERVER. Using the one already downloaded."
+    fi
     OS_DISTRO="kali"
     OS_VER="current"
     OS_NAME="Kali (rolling)"
@@ -762,6 +779,16 @@ download_kali() {
         || die "The downloaded image is not Kali."
     mv -f "$KALI_PART" "$path"
     KALI_PART=""
+
+    local old
+    while read -r old; do
+        [[ "$old" < "$TEMPLATE_FILE" ]] || continue
+        if pveam remove "$TEMPLATE_STOR:vztmpl/$old" < /dev/null > /dev/null; then
+            info "Removed the older image $old"
+        else
+            warn "Could not remove the older image $old"
+        fi
+    done < <(_kali_downloaded)
 }
 
 select_os() {
