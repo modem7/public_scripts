@@ -1773,6 +1773,21 @@ disk=${disk%p}
 growpart "$disk" "$part" || [ $? -eq 1 ]
 resize2fs "$root"'
 
+# Ubuntu 26.04's dracut initrd brings the network card up by DHCP before
+# cloud-init runs. The busy card can't be renamed, so a clone's static IP is
+# ignored until it reboots. Leave the network out of the initrd (the VM boots
+# from its local disk) and rebuild it. Runs inside the image. Images without
+# dracut are left alone. POSIX sh.
+# shellcheck disable=SC2016  # expands inside the image, not here
+_NO_INITRD_NET_CMD='command -v dracut >/dev/null 2>&1 || exit 0
+echo "omit_dracutmodules+=\" dyn-netconf net-lib systemd-networkd \"" \
+    > /etc/dracut.conf.d/90-no-initrd-network.conf
+for dir in /lib/modules/*; do
+    kver=${dir##*/}
+    [ -f "/boot/vmlinuz-$kver" ] || continue
+    dracut --force --kver "$kver" "/boot/initrd.img-$kver" || exit 1
+done'
+
 _APT_PROXY_CONF="/etc/apt/apt.conf.d/00build-proxy"
 
 _SNAPD_PIN='# Managed by create-ubuntu-cloud-template.sh (REMOVE_SNAPD=yes)
@@ -2021,6 +2036,9 @@ EOF
     vc_args+=("${EXTRA_VC_ARGS[@]}")
 
     [[ -n "$APT_PROXY" ]] && vc_args+=(--delete "$_APT_PROXY_CONF")
+
+    # After the installs and hooks, which can add a kernel.
+    vc_args+=(--run-command "$_NO_INITRD_NET_CMD")
 
     vc_args+=(
         --run-command "apt-get clean"

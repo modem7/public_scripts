@@ -86,6 +86,11 @@ See [Rebuilding in place](#rebuilding-in-place).
 The IDs are `VMID_DEFAULT` in each profile. Without `--rebuild` a taken ID
 means the next free one from there.
 
+Images that use dracut (Ubuntu 26.04) get their initrd rebuilt without
+networking. Otherwise the initrd takes a DHCP address first and a clone ignores
+its static IP until it reboots. Such clones cannot boot from a network disk
+(iSCSI or NFS root).
+
 ## Config for `build-templates.sh`
 
 `./build-templates.sh --init` makes a config folder outside the git clone,
