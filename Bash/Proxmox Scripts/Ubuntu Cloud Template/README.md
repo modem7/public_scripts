@@ -86,6 +86,14 @@ See [Rebuilding in place](#rebuilding-in-place).
 The IDs are `VMID_DEFAULT` in each profile. Without `--rebuild` a taken ID
 means the next free one from there.
 
+## Static IPs on clones
+
+The builder rebuilds the initrd of dracut-based images (Ubuntu 26.04) without
+networking. Otherwise the initrd takes a DHCP address first and a clone ignores
+its static IP until it reboots. Such VMs cannot boot from a network disk (iSCSI
+or NFS root). Templates built earlier need rebuilding (`--rebuild`); clones
+already made are not changed.
+
 ## Config for `build-templates.sh`
 
 `./build-templates.sh --init` makes a config folder outside the git clone,

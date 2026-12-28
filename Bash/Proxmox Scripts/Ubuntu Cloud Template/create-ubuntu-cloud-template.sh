@@ -25,6 +25,9 @@
 #    All changes are made offline with virt-customize, so the image never
 #    has to be booted before it becomes a template.
 #
+#    Images that use dracut (26.04) get an initrd without networking, so a
+#    clone's static IP works on first boot. No iSCSI or NFS root.
+#
 #  OPTIONAL FEATURES (profile only)
 #    Set these in a .conf profile. See "OPTIONAL BUILD FEATURES" below.
 #    REMOVE_SNAPD, DISABLE_IPV6, TUNED_PROFILE, ENABLE_FSTRIM_TIMER,
@@ -151,7 +154,8 @@ TAG="template"
 #  Set these in a profile: there are no prompts for them.
 #  Each default matches what the stock Ubuntu cloud image already does
 #  ("OS default" below), so a profile that sets none of them gets the
-#  image exactly as Ubuntu ships it, plus the packages above.
+#  image exactly as Ubuntu ships it, plus the packages above (and, with
+#  dracut, an initrd without networking).
 #  Everything is applied offline by virt-customize.
 # =============================================================================
 
@@ -1773,6 +1777,21 @@ disk=${disk%p}
 growpart "$disk" "$part" || [ $? -eq 1 ]
 resize2fs "$root"'
 
+# Ubuntu 26.04's dracut initrd brings the network card up by DHCP before
+# cloud-init runs. The busy card can't be renamed, so a clone's static IP is
+# ignored until it reboots. Leave the network out of the initrd (the VM boots
+# from its local disk) and rebuild it. Runs inside the image. Images without
+# dracut are left alone. POSIX sh.
+# shellcheck disable=SC2016  # expands inside the image, not here
+_NO_INITRD_NET_CMD='command -v dracut >/dev/null 2>&1 || exit 0
+echo "omit_dracutmodules+=\" dyn-netconf net-lib systemd-networkd \"" \
+    > /etc/dracut.conf.d/90-no-initrd-network.conf || exit 1
+for dir in /lib/modules/*; do
+    kver=${dir##*/}
+    [ -f "/boot/vmlinuz-$kver" ] || continue
+    dracut --force --kver "$kver" "/boot/initrd.img-$kver" || exit 1
+done'
+
 _APT_PROXY_CONF="/etc/apt/apt.conf.d/00build-proxy"
 
 _SNAPD_PIN='# Managed by create-ubuntu-cloud-template.sh (REMOVE_SNAPD=yes)
@@ -1876,7 +1895,8 @@ WantedBy=multi-user.target
 #  virt-customize applies the options in command-line order:
 #    1. grow (optional), update, packages, built-in settings
 #    2. hooks: uploads, customise scripts, first-boot scripts, extra args
-#    3. apt-get clean, then blank the machine-id (always last)
+#    3. initrd without networking, apt-get clean, then blank the
+#       machine-id (always last)
 # =============================================================================
 IMAGE_GROWN="no"
 
@@ -2021,6 +2041,9 @@ EOF
     vc_args+=("${EXTRA_VC_ARGS[@]}")
 
     [[ -n "$APT_PROXY" ]] && vc_args+=(--delete "$_APT_PROXY_CONF")
+
+    # After the installs and hooks, which can add a kernel.
+    vc_args+=(--run-command "$_NO_INITRD_NET_CMD")
 
     vc_args+=(
         --run-command "apt-get clean"
