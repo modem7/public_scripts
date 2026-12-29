@@ -786,7 +786,9 @@ download_kali() {
     local old
     while read -r old; do
         [[ "$old" < "$TEMPLATE_FILE" ]] || continue
-        if pveam remove "$TEMPLATE_STOR:vztmpl/$old" < /dev/null > /dev/null; then
+        # pveam can report success when the delete failed: check the file.
+        if pveam remove "$TEMPLATE_STOR:vztmpl/$old" < /dev/null > /dev/null \
+            && [[ ! -e "${path%/*}/$old" ]]; then
             info "Removed the older image $old"
         else
             warn "Could not remove the older image $old"
@@ -849,6 +851,30 @@ select_os() {
     OS_VER="${k#*-}"
     OS_NAME="${OS_DISTRO^} ${OS_VER}"
     success "OS: $OS_NAME ($TEMPLATE_FILE on $TEMPLATE_STOR)"
+}
+
+# A Kali download removes older images, so on this host one Kali build at a time
+# holds its image, from here until its container is created.
+KALI_LOCK_FD=""
+lock_kali() {
+    [[ "$OS_DISTRO" == "kali" ]] || return 0
+    exec {KALI_LOCK_FD}> "/run/create-lxc-kali-${TEMPLATE_STOR}.lock"
+    if ! flock -n "$KALI_LOCK_FD"; then
+        info "Waiting for another Kali build to finish with its image on $TEMPLATE_STOR..."
+        flock "$KALI_LOCK_FD"
+    fi
+    # The run we waited for may have taken the ID picked before the wait.
+    if [[ "$AUTO_CTID" == "yes" ]] && ctid_exists "$CTID"; then
+        local taken="$CTID"
+        CTID="$(next_free_ctid "$CTID")"
+        warn "ID $taken is now taken. Using the next free ID: $CTID"
+    fi
+}
+
+unlock_kali() {
+    [[ -n "$KALI_LOCK_FD" ]] || return 0
+    exec {KALI_LOCK_FD}>&-
+    KALI_LOCK_FD=""
 }
 
 download_template() {
@@ -1741,6 +1767,8 @@ create_ct() {
 
     pct create "$CTID" "${TEMPLATE_STOR}:vztmpl/${TEMPLATE_FILE}" "${args[@]}"
     CTID_CREATED="$CTID"
+    # Before 'pct start': the container's processes would inherit the lock.
+    unlock_kali
     success "Container $CTID created."
 
     _fix_root_owner
@@ -2264,6 +2292,7 @@ main() {
     TMP_DIR="$(mktemp -d /run/create-lxc.XXXXXX)"
 
     # 2. Build the container
+    lock_kali
     download_template
     replace_old_template
     create_ct
