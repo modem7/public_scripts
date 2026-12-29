@@ -79,8 +79,9 @@
 #    its own on first boot (ct-identity.service, installed by this script).
 #
 #  SAFETY
-#    - Never destroys anything unless you pass --force-overwrite.
+#    - Never destroys a container unless you pass --force-overwrite.
 #    - Even then: container templates only, never normal containers or VMs.
+#    - A new Kali download removes older Kali images from the template storage.
 #    - If the script fails midway, the half-built container is removed
 #      (keep it for debugging with --keep-on-failure).
 #    - Passwords are read from your profile only and never written to the
@@ -744,6 +745,8 @@ select_kali() {
 
 download_kali() {
     local path url work status want got osr
+    [[ -n "$KALI_BUILD_PATH" ]] \
+        || die "$TEMPLATE_FILE is no longer on $TEMPLATE_STOR. Run the script again."
     path="$(pvesm path "$TEMPLATE_STOR:vztmpl/$TEMPLATE_FILE")" \
         || die "Storage '$TEMPLATE_STOR' gives no file path for a template. Use a directory storage."
     url="$KALI_SERVER$KALI_BUILD_PATH"
