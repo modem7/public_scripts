@@ -73,6 +73,9 @@
 #    <storage>/template/cache/      The downloaded Proxmox template, reused
 #                                   on later runs. Of Kali images, only the
 #                                   newest is kept.
+#    <storage>/template/cache/.create-lxc-kali.lock
+#                                   Empty. Makes Kali builds take turns, also
+#                                   across nodes, if the storage shares locks.
 #
 #  TEMPLATES AND CLONES
 #    A template has no SSH host keys and no machine-id. Each clone makes
@@ -853,15 +856,38 @@ select_os() {
     success "OS: $OS_NAME ($TEMPLATE_FILE on $TEMPLATE_STOR)"
 }
 
-# A Kali download removes older images, so on this host one Kali build at a time
-# holds its image, from here until its container is created.
+# A Kali download removes older images, so one Kali build at a time holds its
+# image, from here until its container is created. The lock file is on the
+# template storage, so it also covers other nodes if the mount shares locks.
 KALI_LOCK_FD=""
+# Opens the lock file and waits for it. Fails if it cannot be written or locked.
+_hold_lock() {
+    { exec {KALI_LOCK_FD}>> "$1"; } 2>/dev/null || return 1
+    flock -n "$KALI_LOCK_FD" && return
+    info "Waiting for another Kali build to finish with its image on $TEMPLATE_STOR..."
+    flock "$KALI_LOCK_FD"
+}
+
 lock_kali() {
     [[ "$OS_DISTRO" == "kali" ]] || return 0
-    exec {KALI_LOCK_FD}> "/run/create-lxc-kali-${TEMPLATE_STOR}.lock"
-    if ! flock -n "$KALI_LOCK_FD"; then
-        info "Waiting for another Kali build to finish with its image on $TEMPLATE_STOR..."
-        flock "$KALI_LOCK_FD"
+    local path lock
+    path="$(pvesm path "$TEMPLATE_STOR:vztmpl/$TEMPLATE_FILE")" \
+        || die "Storage '$TEMPLATE_STOR' gives no file path for a template. Use a directory storage."
+    lock="${path%/*}/.create-lxc-kali.lock"
+    mkdir -p "${path%/*}" 2>/dev/null || true
+    if ! _hold_lock "$lock"; then
+        warn "Cannot lock $lock. Only builds on this host will take turns."
+        unlock_kali
+        _hold_lock "/run/create-lxc-kali-${TEMPLATE_STOR}.lock" || die "Could not lock the Kali image."
+    fi
+    # With no server build, another run may have replaced the image picked earlier.
+    if [[ -z "$KALI_BUILD_PATH" ]]; then
+        local picked="$TEMPLATE_FILE"
+        TEMPLATE_FILE="$(_kali_downloaded | tail -n 1)"
+        [[ -n "$TEMPLATE_FILE" ]] \
+            || die "$picked is no longer on $TEMPLATE_STOR. Run the script again."
+        [[ "$TEMPLATE_FILE" == "$picked" ]] \
+            || warn "Using $TEMPLATE_FILE instead of $picked"
     fi
     # The run we waited for may have taken the ID picked before the wait.
     if [[ "$AUTO_CTID" == "yes" ]] && ctid_exists "$CTID"; then
