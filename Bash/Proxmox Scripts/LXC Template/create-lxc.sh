@@ -877,6 +877,7 @@ lock_kali() {
     mkdir -p "${path%/*}" 2>/dev/null || true
     if ! _hold_lock "$lock"; then
         warn "Cannot lock $lock. Only builds on this host will take turns."
+        unlock_kali
         _hold_lock "/run/create-lxc-kali-${TEMPLATE_STOR}.lock" || die "Could not lock the Kali image."
     fi
     # With no server build, another run may have replaced the image picked earlier.
