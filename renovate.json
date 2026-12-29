@@ -1,4 +1,22 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>modem7/renovate-config"]
+  "extends": ["github>modem7/renovate-config"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Image tags pinned in the Infisical compose file that the install hook writes",
+      "managerFilePatterns": ["/(^|/)install-infisical\\.sh$/"],
+      "matchStrings": ["image: (?<depName>[^:\\s]+):(?<currentValue>\\S+)"],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "A Postgres major upgrade needs a dump and restore",
+      "matchFileNames": ["**/install-infisical.sh"],
+      "matchPackageNames": ["postgres"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ]
 }
