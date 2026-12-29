@@ -49,7 +49,7 @@ services:
 
   redis:
     container_name: infisical-redis
-    image: redis:7.4.12-alpine
+    image: redis:8.12.2-alpine
     restart: unless-stopped
     volumes:
       - redis_data:/data
