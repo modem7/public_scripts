@@ -32,7 +32,7 @@ cat > /opt/infisical/docker-compose.yml <<'EOF'
 services:
   backend:
     container_name: infisical-backend
-    image: infisical/infisical:v0.167.29
+    image: infisical/infisical:v0.167.32
     restart: unless-stopped
     depends_on:
       db:
