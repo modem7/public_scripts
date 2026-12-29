@@ -859,9 +859,16 @@ KALI_LOCK_FD=""
 lock_kali() {
     [[ "$OS_DISTRO" == "kali" ]] || return 0
     exec {KALI_LOCK_FD}> "/run/create-lxc-kali-${TEMPLATE_STOR}.lock"
-    flock -n "$KALI_LOCK_FD" && return
-    info "Waiting for another Kali build to finish with its image on $TEMPLATE_STOR..."
-    flock "$KALI_LOCK_FD"
+    if ! flock -n "$KALI_LOCK_FD"; then
+        info "Waiting for another Kali build to finish with its image on $TEMPLATE_STOR..."
+        flock "$KALI_LOCK_FD"
+    fi
+    # The run we waited for may have taken the ID picked before the wait.
+    if [[ "$AUTO_CTID" == "yes" ]] && ctid_exists "$CTID"; then
+        local taken="$CTID"
+        CTID="$(next_free_ctid "$CTID")"
+        warn "ID $taken is now taken. Using the next free ID: $CTID"
+    fi
 }
 
 unlock_kali() {
