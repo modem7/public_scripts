@@ -192,6 +192,8 @@ size=$(stat -c %s "$VERIFY_SCRIPT")
 #  looked for). Sourced in a subshell that prints only the allow-listed,
 #  non-secret values, NUL-separated: no password reaches this shell, the
 #  qm command line or the guest.
+#  Keep the name read_conf: a shared.conf may test for this function, to
+#  skip its checks for secrets that only a build needs.
 # =============================================================================
 read_conf() {   # <file>: prints VERIFY_x=value NUL ..., ending with VERIFY_FROM_CONFIG=1
     (
