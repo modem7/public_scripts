@@ -116,6 +116,11 @@ The old layout still works: `shared.conf` and `profiles/*.conf` next to the
 script, where they are git-ignored (`*.conf`). Only the `.example` copies
 are committed.
 
+Plain-text values in `shared.conf` are the supported default: you need no secret
+store (such as Infisical, SOPS or age). Changes to these scripts and to the
+[LXC Template](../LXC%20Template) scripts must keep it that way. Reading a value
+from a store or the environment may be an option, never a requirement.
+
 Two kinds of file:
 
 - `profiles/<template>.conf`: the VM side of one template. Name, VMID
