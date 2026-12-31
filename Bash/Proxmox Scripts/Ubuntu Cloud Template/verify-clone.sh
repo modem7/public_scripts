@@ -103,9 +103,10 @@ SHARED.CONF
   variables: MAIL_RELAY, MAIL_RELAY_HOST, MAIL_RELAY_PORT,
   MAIL_RELAY_USER, MAIL_ROOT_TO, MAIL_SENDER, MAIL_DOMAIN, UU_MAIL,
   ANSIBLE_SSH_PUBKEY, LOGIN_SHELL, NEEDRESTART_MODE, JOURNAL_MAX_MB,
-  JOURNAL_MAX_PERCENT and DOTFILES (names only, and none when
-  DOTFILES_RAW is blank; the URL is not sent). No password or other
-  secret is read out or sent.
+  JOURNAL_MAX_PERCENT, DOTFILES (names only, and none when
+  DOTFILES_RAW is blank; the URL is not sent) and WAKATIME (1, or empty
+  when WAKATIME_CFG is blank; the config is not sent). No password or
+  other secret is read out or sent.
   A file named by --config, SHARED_CONF or BUILD_CONF must exist. With no
   shared.conf in any of those places, verify-template.sh's defaults apply.
 
@@ -200,9 +201,12 @@ read_conf() {   # <file>: prints VERIFY_x=value NUL ..., ending with VERIFY_FROM
         MAIL_ROOT_TO="" MAIL_SENDER="" MAIL_DOMAIN="" GMAIL_USER="" UU_MAIL=""
         ANSIBLE_SSH_PUBKEY="" LOGIN_SHELL="/usr/bin/zsh" NEEDRESTART_MODE="a"
         JOURNAL_MAX_MB="1024" JOURNAL_MAX_PERCENT="10"
-        DOTFILES_RAW="" DOTFILES=(.zshenv)
+        DOTFILES_RAW="" DOTFILES=(.zshenv) WAKATIME_CFG=""
         # shellcheck source=/dev/null
         source "$1" >/dev/null 2>&1
+        # It holds an API key: keep only whether it is set.
+        wakatime=""
+        [[ -n "$WAKATIME_CFG" ]] && wakatime=1
         unset MAIL_RELAY_PASSWORD GMAIL_APP_PASSWORD CLOUD_PASSWORD CI_PASSWORD WAKATIME_CFG
         # Old name, relay preset and root alias, as in build-templates.sh.
         [[ -n "$MAIL_RELAY_USER" ]] || MAIL_RELAY_USER="$GMAIL_USER"
@@ -231,6 +235,7 @@ read_conf() {   # <file>: prints VERIFY_x=value NUL ..., ending with VERIFY_FROM
         dotfiles=""
         [[ -n "$DOTFILES_RAW" ]] && dotfiles="${DOTFILES[*]}"
         always VERIFY_DOTFILES        "$dotfiles"
+        always VERIFY_WAKATIME        "$wakatime"
         printf 'VERIFY_FROM_CONFIG=1\0'
     )
 }

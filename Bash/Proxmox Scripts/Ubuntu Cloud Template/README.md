@@ -324,9 +324,10 @@ to the script. A file named by one of the first three must exist. The file is
 read in a subshell, and only non-secret settings go to the guest, as
 `VERIFY_*` variables: the mail relay, host, port and login name, `MAIL_ROOT_TO`,
 `MAIL_SENDER`, `MAIL_DOMAIN`, `UU_MAIL`, the ansible key, `LOGIN_SHELL`,
-`NEEDRESTART_MODE`, the journal cap and the `DOTFILES` names (none when
-`DOTFILES_RAW` is blank; the URL is not sent). The relay password and the other
-secrets are never read out or sent. With no `shared.conf` found, it says so and
+`NEEDRESTART_MODE`, the journal cap, the `DOTFILES` names (none when
+`DOTFILES_RAW` is blank; the URL is not sent) and whether `WAKATIME_CFG` is set
+(the config itself is not sent). The relay password and the other secrets are
+never read out or sent. With no `shared.conf` found, it says so and
 `verify-template.sh` uses its built-in defaults.
 
 The template needs `qemu-guest-agent` installed and the VM option `agent=1`.
@@ -371,7 +372,8 @@ domain, relay login, SSH key, time zone and so on). Edit them to match your
 `shared.conf`. Settings left blank in `shared.conf` (no relay login, no
 `UU_MAIL`, no `LOGIN_SHELL` and so on) are shown as `SKIP` or checked as off.
 If `DOTFILES_RAW` is blank, run it as
-`sudo VERIFY_DOTFILES= ./verify-template.sh`.
+`sudo VERIFY_DOTFILES= ./verify-template.sh`. If `WAKATIME_CFG` is blank, add
+`VERIFY_WAKATIME=` the same way.
 
 ## Manual steps
 

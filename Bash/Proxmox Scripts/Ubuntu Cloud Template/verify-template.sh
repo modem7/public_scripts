@@ -35,6 +35,7 @@ EXPECT_ROOT_TO="${VERIFY_ROOT_TO-modem7@gmail.com}"         # empty = no root al
 EXPECT_SENDER="${VERIFY_MAIL_SENDER-}"                      # empty = no sender rewrite
 EXPECT_UU_MAIL="${VERIFY_UU_MAIL-modem7@gmail.com}"         # empty = no upgrade mail
 EXPECT_DOTFILES="${VERIFY_DOTFILES-.zshenv}"                # files in /etc/skel, space separated; empty = none
+EXPECT_WAKATIME="${VERIFY_WAKATIME-1}"                      # empty = no /etc/skel/.wakatime.cfg
 EXPECT_ANSIBLE_KEY="${VERIFY_ANSIBLE_KEY-ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFv+XL86DUoq1o4EEC24uYecv4nU76XcmTeOO1rin9gx ansible}"
 EXPECT_SHELL="${VERIFY_SHELL-/usr/bin/zsh}"                 # empty = left as bash
 EXPECT_NEEDRESTART="${VERIFY_NEEDRESTART-a}"                # empty = OS default
@@ -404,7 +405,9 @@ for f in .zshrc .p10k.zsh; do
     [[ ! -e "/etc/skel/$f" ]] && pass "/etc/skel/$f absent (zshgen generates it)" || fail "/etc/skel/$f present: the zshgen bootstrap will refuse to run; drop it from DOTFILES"
 done
 w=/etc/skel/.wakatime.cfg
-if [[ -f "$w" ]]; then
+if [[ -z "$EXPECT_WAKATIME" ]]; then
+    skip "$w (WAKATIME_CFG blank)"
+elif [[ -f "$w" ]]; then
     [[ "$(mode_of "$w")" == 600 ]] && pass ".wakatime.cfg is 600" || fail ".wakatime.cfg mode is $(mode_of "$w"), expected 600"
     grep -q '^api_key *= *[^ ]' "$w" && pass ".wakatime.cfg has an api_key (not shown)" || fail ".wakatime.cfg has no api_key"
     grep -q '^\[internal\]' "$w" && fail ".wakatime.cfg still has an [internal] section" || pass ".wakatime.cfg has no [internal] section"
