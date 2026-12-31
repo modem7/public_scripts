@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import subprocess
+import sys
 from typing import Any, Callable, Dict, List
 
 from pkg_resources import parse_version
@@ -272,6 +273,7 @@ if __name__ == '__main__':
             if error.stderr:
                 logging.error('`%s` error: %s', error.cmd[0], error.stderr)
             # The full command holds the session token
-            logging.debug('Error running %s', error.cmd[:3])
+            logging.error('Error running `%s`', ' '.join(error.cmd[:3]))
+            sys.exit(1)
 
     main()

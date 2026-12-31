@@ -45,10 +45,23 @@ if [[ "${MOUNTED}" =~ [^[:space:]] ]]; then
 fi
 
 ## SAFETY CHECK ###########################################################
-if [[ $(/sbin/blkid "${BLOCK_DEVICE_PATH}") ]]; then
-  echo "BLOCK DEVICE ALREADY INITIALIZED, WILL NOT PROCEED WITH SCRIPT";
+# The disk must be provably blank. A check that fails counts as not blank
+not_blank() {
+  echo "BLOCK DEVICE ALREADY INITIALIZED OR NOT READABLE, WILL NOT PROCEED WITH SCRIPT ($1)";
   exit 1;
-fi
+}
+
+# One row means the disk only, no partitions or other devices on it
+ROWS=$(lsblk -nro NAME "${BLOCK_DEVICE_PATH}") || not_blank "lsblk failed"
+[[ -n "${ROWS}" && $(wc -l <<< "${ROWS}") -eq 1 ]] || not_blank "lsblk shows devices on it"
+
+SIGNATURES=$(wipefs -n "${BLOCK_DEVICE_PATH}") || not_blank "wipefs failed"
+[[ -z "${SIGNATURES}" ]] || not_blank "wipefs found a signature"
+
+# blkid exits with 2 when it finds nothing
+BLKID_RC=0
+/sbin/blkid "${BLOCK_DEVICE_PATH}" || BLKID_RC=$?
+[[ ${BLKID_RC} -eq 2 ]] || not_blank "blkid exit code ${BLKID_RC}"
 
 ## CONFIRM ################################################################
 if [[ ${ASSUME_YES} -ne 1 ]]; then

@@ -81,7 +81,13 @@ if [[ "$APPLY" == "apply" ]] ; then
   echo "[ok] applying resize operation.."
 
 echo "Extending Partition"
-growpart "$DEVICE" "$PARTNR"
+# growpart exits with 1 and prints NOCHANGE when the partition is already full size
+GROW_RC=0
+GROW_OUT=$(growpart "$DEVICE" "$PARTNR") || GROW_RC=$?
+echo "$GROW_OUT"
+if [[ $GROW_RC -ne 0 && ! ( $GROW_RC -eq 1 && "$GROW_OUT" == NOCHANGE* ) ]]; then
+    exit "$GROW_RC"
+fi
 
 echo "Extending Filesystem"
 resize2fs -f "$PARTITION"

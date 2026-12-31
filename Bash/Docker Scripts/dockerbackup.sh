@@ -2,6 +2,8 @@
 ##Variables
 SOURCEFOLDER=/home/alex/DockerApps #to backup non-docker volumes
 DESTINATION=/var/hda/files/drives/drive12/downloads/Backups/dockerbackup/DockerApps.tar.gz #location where tar file will be saved to
+#folder where the volume backups will be saved to
+VOLUMEDEST=/var/hda/files/drives/drive12/downloads/Backups/dockerbackup
 
 ##Backup
 #docker volume backup tool
@@ -31,25 +33,38 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# Write to a .tmp file first, so a failed run keeps the last good backup
+save_volume() {
+  file="$VOLUMEDEST/$1.tar.bz2"
+  if sudo docker run -v "$1":/volume --rm loomchild/volume-backup backup -v - > "$file.tmp" && mv -f "$file.tmp" "$file"; then
+    return
+  fi
+  rm -f "$file.tmp"
+  fail "$1 backup"
+}
+
 #stop all containers
 sudo docker container stop $(sudo docker container ls -aq) || fail "container stop"
-#sudo docker run -v hda_NZBHydra2:/volume --rm loomchild/volume-backup backup -v - > /var/hda/files/drives/drive12/downloads/Backups/dockerbackup/hda_NZBHydra2.tar.bz2 ; \
-#sudo docker run -v hda_Radarr:/volume --rm loomchild/volume-backup backup -v - > /var/hda/files/drives/drive12/downloads/Backups/dockerbackup/hda_Radarr.tar.bz2 ; \
-#sudo docker run -v hda_SABNZBD:/volume --rm loomchild/volume-backup backup -v - > /var/hda/files/drives/drive12/downloads/Backups/dockerbackup/hda_SABNZBD.tar.bz2 ; \
-#sudo docker run -v hda_Sonarrv3:/volume --rm loomchild/volume-backup backup -v - > /var/hda/files/drives/drive12/downloads/Backups/dockerbackup/hda_Sonarrv3.tar.bz2 ; \
-#sudo docker run -v hda_Ombi:/volume --rm loomchild/volume-backup backup -v - > /var/hda/files/drives/drive12/downloads/Backups/dockerbackup/hda_Ombi.tar.bz2 ; \
-#sudo docker run -v hda_Tautulli:/volume --rm loomchild/volume-backup backup -v - > /var/hda/files/drives/drive12/downloads/Backups/dockerbackup/hda_Tautulli.tar.bz2 ; \
-#sudo docker run -v hda_DDClient:/volume --rm loomchild/volume-backup backup -v - > /var/hda/files/drives/drive12/downloads/Backups/dockerbackup/hda_DDClient.tar.bz2 ; \
-#sudo docker run -v hda_DNSCrypt:/volume --rm loomchild/volume-backup backup -v - > /var/hda/files/drives/drive12/downloads/Backups/dockerbackup/hda_DNSCrypt.tar.bz2 ; \
-sudo docker run -v hda_Dnsmasq:/volume --rm loomchild/volume-backup backup -v - > /var/hda/files/drives/drive12/downloads/Backups/dockerbackup/hda_Dnsmasq.tar.bz2 || fail "Dnsmasq backup"
-sudo docker run -v hda_Pihole:/volume --rm loomchild/volume-backup backup -v - > /var/hda/files/drives/drive12/downloads/Backups/dockerbackup/hda_Pihole.tar.bz2 || fail "Pihole backup"
-#sudo docker run -v hda_Letsencrypt:/volume --rm loomchild/volume-backup backup -v - > /var/hda/files/drives/drive12/downloads/Backups/dockerbackup/hda_Letsencrypt.tar.bz2 ; \
-#sudo docker run -v hda_NginxConfig:/volume --rm loomchild/volume-backup backup -v - > /var/hda/files/drives/drive12/downloads/Backups/dockerbackup/hda_NginxConfig.tar.bz2 ; \
-#sudo docker run -v hda_NginxData:/volume --rm loomchild/volume-backup backup -v - > /var/hda/files/drives/drive12/downloads/Backups/dockerbackup/hda_NginxData.tar.bz2 ; \
-#sudo docker run -v hda_NginxDB:/volume --rm loomchild/volume-backup backup -v - > /var/hda/files/drives/drive12/downloads/Backups/dockerbackup/hda_NginxDB.tar.bz2 ; \
-#sudo docker run -v hda_Xwiki-Data:/volume --rm loomchild/volume-backup backup -v - > /var/hda/files/drives/drive12/downloads/Backups/dockerbackup/hda_Xwiki-Data.tar.bz2 ; \
-#sudo docker run -v hda_Xwiki-DB:/volume --rm loomchild/volume-backup backup -v - > /var/hda/files/drives/drive12/downloads/Backups/dockerbackup/hda_Xwiki-DB.tar.bz2 ; \
+#save_volume hda_NZBHydra2
+#save_volume hda_Radarr
+#save_volume hda_SABNZBD
+#save_volume hda_Sonarrv3
+#save_volume hda_Ombi
+#save_volume hda_Tautulli
+#save_volume hda_DDClient
+#save_volume hda_DNSCrypt
+save_volume hda_Dnsmasq
+save_volume hda_Pihole
+#save_volume hda_Letsencrypt
+#save_volume hda_NginxConfig
+#save_volume hda_NginxData
+#save_volume hda_NginxDB
+#save_volume hda_Xwiki-Data
+#save_volume hda_Xwiki-DB
 
 #create the backup
-tar -cpzf "$DESTINATION" "$SOURCEFOLDER" || fail "DockerApps backup"
+if ! { tar -cpzf "$DESTINATION.tmp" "$SOURCEFOLDER" && mv -f "$DESTINATION.tmp" "$DESTINATION"; }; then
+  rm -f "$DESTINATION.tmp"
+  fail "DockerApps backup"
+fi
 

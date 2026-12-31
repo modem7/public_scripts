@@ -26,17 +26,28 @@ jobs:
         with:
           persist-credentials: false
 
+      # *.sh, plus files with no .sh suffix that start with a bash or sh shebang
+      - name: List shell scripts
+        run: |
+          while IFS= read -r -d '' f; do
+            if [[ "$f" == *.sh ]] || { [[ -f "$f" ]] && head -c 200 -- "$f" | head -n 1 |
+              grep -qaE '^#!.*[/[:space:]](ba)?sh([[:space:]]|$)'; }; then
+              printf '%s\0' "$f"
+            fi
+          done < <(git ls-files -z) > "$RUNNER_TEMP/shell-scripts"
+          tr '\0' '\n' < "$RUNNER_TEMP/shell-scripts"
+
       - name: Syntax check
         run: |
           rc=0
           while IFS= read -r -d '' f; do
             bash -n "$f" || rc=1
-          done < <(git ls-files -z '*.sh')
+          done < "$RUNNER_TEMP/shell-scripts"
           exit "$rc"
 
       # Errors only: many older scripts still have warnings.
       - name: ShellCheck
-        run: git ls-files -z '*.sh' | xargs -0 shellcheck --severity=error
+        run: xargs -0 shellcheck --severity=error < "$RUNNER_TEMP/shell-scripts"
 
   secrets:
     runs-on: ubuntu-latest
