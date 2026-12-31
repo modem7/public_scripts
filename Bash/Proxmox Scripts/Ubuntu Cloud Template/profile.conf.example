@@ -94,6 +94,11 @@ TZ="Europe/London"                # blank = leave the image's time zone (UTC)
 #  ("OS default"), so leaving them alone gives the image as Ubuntu ships it.
 # =============================================================================
 
+# yes = Proxmox backup jobs include the system disk. no = set backup=0 on it
+# (clones inherit it), for VMs you rebuild from the template. Jobs still save the
+# VM config and the small EFI disk. Proxmox default = included.
+DISK_BACKUP="yes"
+
 # yes = uninstall snapd and pin it so apt never reinstalls it. no = leave it.
 # OS default = installed. Not allowed with DESKTOP=yes (Firefox is a snap).
 REMOVE_SNAPD="no"
