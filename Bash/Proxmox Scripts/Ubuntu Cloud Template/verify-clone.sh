@@ -102,8 +102,10 @@ SHARED.CONF
   old names (GMAIL_USER). Only these are passed to the guest, as VERIFY_*
   variables: MAIL_RELAY, MAIL_RELAY_HOST, MAIL_RELAY_PORT,
   MAIL_RELAY_USER, MAIL_ROOT_TO, MAIL_SENDER, MAIL_DOMAIN, UU_MAIL,
-  ANSIBLE_SSH_PUBKEY, LOGIN_SHELL, NEEDRESTART_MODE, JOURNAL_MAX_MB and
-  JOURNAL_MAX_PERCENT. No password or other secret is read out or sent.
+  ANSIBLE_SSH_PUBKEY, LOGIN_SHELL, NEEDRESTART_MODE, JOURNAL_MAX_MB,
+  JOURNAL_MAX_PERCENT and DOTFILES (names only, and none when
+  DOTFILES_RAW is blank; the URL is not sent). No password or other
+  secret is read out or sent.
   A file named by --config, SHARED_CONF or BUILD_CONF must exist. With no
   shared.conf in any of those places, verify-template.sh's defaults apply.
 
@@ -198,6 +200,7 @@ read_conf() {   # <file>: prints VERIFY_x=value NUL ..., ending with VERIFY_FROM
         MAIL_ROOT_TO="" MAIL_SENDER="" MAIL_DOMAIN="" GMAIL_USER="" UU_MAIL=""
         ANSIBLE_SSH_PUBKEY="" LOGIN_SHELL="/usr/bin/zsh" NEEDRESTART_MODE="a"
         JOURNAL_MAX_MB="1024" JOURNAL_MAX_PERCENT="10"
+        DOTFILES_RAW="" DOTFILES=(.zshenv)
         # shellcheck source=/dev/null
         source "$1" >/dev/null 2>&1
         unset MAIL_RELAY_PASSWORD GMAIL_APP_PASSWORD CLOUD_PASSWORD CI_PASSWORD WAKATIME_CFG
@@ -224,6 +227,10 @@ read_conf() {   # <file>: prints VERIFY_x=value NUL ..., ending with VERIFY_FROM
         always VERIFY_NEEDRESTART     "$NEEDRESTART_MODE"
         always VERIFY_JOURNAL_MAX_MB  "$JOURNAL_MAX_MB"
         if_set VERIFY_JOURNAL_PERCENT "$JOURNAL_MAX_PERCENT"
+        # Only the file names go to the guest: the URL may hold a token.
+        dotfiles=""
+        [[ -n "$DOTFILES_RAW" ]] && dotfiles="${DOTFILES[*]}"
+        always VERIFY_DOTFILES        "$dotfiles"
         printf 'VERIFY_FROM_CONFIG=1\0'
     )
 }

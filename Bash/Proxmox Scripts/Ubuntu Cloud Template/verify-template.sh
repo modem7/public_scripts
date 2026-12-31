@@ -34,6 +34,7 @@ EXPECT_RELAY_USER="${VERIFY_RELAY_USER-modem7@gmail.com}"   # empty = no relay l
 EXPECT_ROOT_TO="${VERIFY_ROOT_TO-modem7@gmail.com}"         # empty = no root alias
 EXPECT_SENDER="${VERIFY_MAIL_SENDER-}"                      # empty = no sender rewrite
 EXPECT_UU_MAIL="${VERIFY_UU_MAIL-modem7@gmail.com}"         # empty = no upgrade mail
+EXPECT_DOTFILES="${VERIFY_DOTFILES-.zshenv}"                # files in /etc/skel, space separated; empty = none
 EXPECT_ANSIBLE_KEY="${VERIFY_ANSIBLE_KEY-ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFv+XL86DUoq1o4EEC24uYecv4nU76XcmTeOO1rin9gx ansible}"
 EXPECT_SHELL="${VERIFY_SHELL-/usr/bin/zsh}"                 # empty = left as bash
 EXPECT_NEEDRESTART="${VERIFY_NEEDRESTART-a}"                # empty = OS default
@@ -391,7 +392,13 @@ grep -q 'Origins-Pattern:: "origin=gh,codename=main"' <<< "$origins" || missing+
 
 # =============================================================================
 section "Users, shell, dotfiles"
-[[ -s /etc/skel/.zshenv ]] && pass "/etc/skel/.zshenv present (zshgen bootstrap)" || fail "/etc/skel/.zshenv missing or empty"
+zshenv=0
+[[ " $EXPECT_DOTFILES " == *" .zshenv "* ]] && zshenv=1
+if (( zshenv )); then
+    [[ -s /etc/skel/.zshenv ]] && pass "/etc/skel/.zshenv present (zshgen bootstrap)" || fail "/etc/skel/.zshenv missing or empty"
+else
+    skip "/etc/skel/.zshenv (DOTFILES_RAW blank, or .zshenv not in DOTFILES)"
+fi
 # zshgen refuses to replace a ~/.zshrc it did not create, so skel must not ship these.
 for f in .zshrc .p10k.zsh; do
     [[ ! -e "/etc/skel/$f" ]] && pass "/etc/skel/$f absent (zshgen generates it)" || fail "/etc/skel/$f present: the zshgen bootstrap will refuse to run; drop it from DOTFILES"
@@ -414,7 +421,7 @@ elif [[ -n "$LOGIN_USER" ]]; then
         skip "login user's shell (LOGIN_SHELL blank)"
     fi
     id -nG "$LOGIN_USER" | grep -qw sudo && pass "$LOGIN_USER is in the sudo group" || fail "$LOGIN_USER is not in the sudo group"
-    [[ -s "/home/$LOGIN_USER/.zshenv" ]] && pass "$LOGIN_USER got the dotfiles from /etc/skel" || warn "$LOGIN_USER has no ~/.zshenv"
+    (( zshenv )) && { [[ -s "/home/$LOGIN_USER/.zshenv" ]] && pass "$LOGIN_USER got the dotfiles from /etc/skel" || warn "$LOGIN_USER has no ~/.zshenv"; }
 fi
 if [[ -n "$EXPECT_SHELL" ]]; then
     grep -q "^DSHELL=$EXPECT_SHELL" /etc/adduser.conf && pass "adduser default shell $EXPECT_SHELL" || fail "adduser default shell is not $EXPECT_SHELL"
