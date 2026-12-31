@@ -1950,7 +1950,9 @@ EOF
     # Before the installs, so nothing can pull snapd back in.
     if _is_yes "$REMOVE_SNAPD"; then
         vc_args+=(
-            --uninstall snapd
+            # purge, not --uninstall: a plain remove leaves snapd's AppArmor profile,
+            # and apparmor.service then fails on every boot.
+            --run-command "DEBIAN_FRONTEND=noninteractive apt-get -q -y purge snapd"
             --write "/etc/apt/preferences.d/no-snapd.pref:${_SNAPD_PIN}"
         )
     fi
