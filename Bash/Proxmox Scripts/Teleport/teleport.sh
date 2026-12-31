@@ -2,6 +2,8 @@
 # Any changes made to this script must also be made to e/lib/web/scripts/install_node.go
 set -euo pipefail
 SCRIPT_NAME="teleport-installer"
+# empty when the script is piped to bash
+SCRIPT_FILE="${BASH_SOURCE[0]:-}"
 
 # default values
 ALIVE_CHECK_DELAY=3
@@ -39,7 +41,9 @@ INTERACTIVE=false
 TELEPORT_VERSION="8.2.0"
 TARGET_HOSTNAME="teletest.mydomain.com"
 TARGET_PORT="443"
-JOIN_TOKEN="R3cGhKEvbw8ZYxZZuWNlTn5f3VCqF8tT"
+# set TELEPORT_JOIN_TOKEN in the environment (with sudo: --preserve-env=TELEPORT_JOIN_TOKEN),
+# pass -j, or leave unset to be prompted
+JOIN_TOKEN="${TELEPORT_JOIN_TOKEN:-}"
 CA_PIN_HASHES="sha256:OyBzrqFaWhnqiDScKo0FZLQN9CG7wGpyxwoDAzHzFxv0XpCjG22K8x0xYaVKyjvL"
 ARG_CA_PIN_HASHES=""
 LABEL_USER="LabelForUser"
@@ -121,9 +125,14 @@ read_nonblank_input() {
     VARIABLE_TO_ASSIGN="$1"
     shift
     PROMPT="$*"
+    # when the script itself is piped to bash, read would consume the script as the answer
+    if [[ -z "${SCRIPT_FILE}" && ! -t 0 ]]; then
+        echo "Cannot prompt for ${VARIABLE_TO_ASSIGN} when piped to bash, pass it as an option." 1>&2
+        exit 1
+    fi
     until [[ "${INPUT}" != "" ]]; do
         echo -n "${PROMPT}"
-        read -r INPUT
+        read -r INPUT || { echo "No input for ${VARIABLE_TO_ASSIGN}, giving up." 1>&2; exit 1; }
     done
     printf -v "${VARIABLE_TO_ASSIGN}" '%s' "${INPUT}"
 }
