@@ -8,7 +8,6 @@ robocopy "C:\Users\Alex\Desktop" "G:\Git Projects\Scripts\Git Scripts" "git_scri
 
 rem Copy SSH scripts
 robocopy "C:\Users\Alex\Desktop" "G:\Git Projects\Scripts\SSH scripts" "alex chown oldhd desktopcontent.bat"
-robocopy "C:\Users\Alex\Desktop" "G:\Git Projects\Scripts\SSH scripts" "Amahi Incomplete.bat"
 robocopy "C:\Users\Alex\Desktop" "G:\Git Projects\Scripts\SSH scripts" "ArrSambaDockRestart.bat"
 robocopy "C:\Users\Alex\Desktop" "G:\Git Projects\Scripts\SSH scripts" "borgmatic_update_scripts.bat"
 robocopy "C:\Users\Alex\Desktop" "G:\Git Projects\Scripts\SSH scripts" "CIFS Samba mnt fix.bat"
