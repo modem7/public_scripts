@@ -13,18 +13,22 @@
 extractorPath='/Applications/MKVToolNix-9.0.1.app/Contents/MacOS/mkvextract'
 defaultTrackID=2
 # Ensure we're running in location of script.
-cd "`dirname $0`"
+cd "$(dirname "$0")"
 
 if [ $# -gt 0 ]
 then
+	if [[ $# -ne 1 || ! $1 =~ ^[0-9]+$ ]]; then
+		echo "Usage: $0 [trackID]" >&2
+		exit 1
+	fi
 	defaultTrackID=$1
 fi
 
 for f in *; do
   if [[ $f == *.mkv ]];
     then
-        echo $f
-        mkvextract tracks "$f" $defaultTrackID:"${f//mkv/srt}"
+        echo "$f"
+        mkvextract tracks "$f" "$defaultTrackID:${f%.mkv}.srt"
   fi
 done
 

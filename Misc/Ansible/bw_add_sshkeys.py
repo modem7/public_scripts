@@ -67,7 +67,7 @@ def get_session() -> str:
         return session
 
     # Check if we're already logged in
-    proc_logged = subprocess.run(['bw', 'login', '--check', '--quiet'], check=True)
+    proc_logged = subprocess.run(['bw', 'login', '--check', '--quiet'], check=False)
 
     if proc_logged.returncode:
         logging.debug('Not logged into Bitwarden')
@@ -84,8 +84,7 @@ def get_session() -> str:
     )
     session = proc_session.stdout
     logging.info(
-        'To re-use this BitWarden session run: export BW_SESSION="%s"',
-        session,
+        'To re-use a Bitwarden session run: export BW_SESSION="$(bw unlock --raw)"'
     )
     return session
 
@@ -260,7 +259,6 @@ if __name__ == '__main__':
         try:
             logging.info('Getting Bitwarden session')
             session = get_session()
-            logging.debug('Session = %s', session)
 
             logging.info('Getting folder list')
             folder_id = get_folders(session, args.foldername)
@@ -273,6 +271,7 @@ if __name__ == '__main__':
         except subprocess.CalledProcessError as error:
             if error.stderr:
                 logging.error('`%s` error: %s', error.cmd[0], error.stderr)
-            logging.debug('Error running %s', error.cmd)
+            # The full command holds the session token
+            logging.debug('Error running %s', error.cmd[:3])
 
     main()

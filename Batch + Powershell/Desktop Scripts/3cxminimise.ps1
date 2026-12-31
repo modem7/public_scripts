@@ -7,8 +7,8 @@ $startupPath = "C:\ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp\3CX
 # path to the default location of the 3CXPhone executable
 $3cxPath = "C:\Users\Alex\AppData\Local\Programs\3CXDesktopApp\3CXDesktopApp.exe"
  
-# processName to search for
-$3cxProcess = "3CXDesktopApp.exe"
+# processName to search for (no .exe, Get-Process does not match it)
+$3cxProcess = "3CXDesktopApp"
  
 # how long to wait (in seconds) for 3cx to load before we give up
 $wait = 30
