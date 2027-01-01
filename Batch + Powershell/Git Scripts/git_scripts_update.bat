@@ -8,14 +8,10 @@ robocopy "C:\Users\Alex\Desktop" "G:\Git Projects\Scripts\Git Scripts" "git_scri
 
 rem Copy SSH scripts
 robocopy "C:\Users\Alex\Desktop" "G:\Git Projects\Scripts\SSH scripts" "alex chown oldhd desktopcontent.bat"
-robocopy "C:\Users\Alex\Desktop" "G:\Git Projects\Scripts\SSH scripts" "Amahi Bin.bat"
-robocopy "C:\Users\Alex\Desktop" "G:\Git Projects\Scripts\SSH scripts" "Amahi Incomplete.bat"
 robocopy "C:\Users\Alex\Desktop" "G:\Git Projects\Scripts\SSH scripts" "ArrSambaDockRestart.bat"
 robocopy "C:\Users\Alex\Desktop" "G:\Git Projects\Scripts\SSH scripts" "borgmatic_update_scripts.bat"
 robocopy "C:\Users\Alex\Desktop" "G:\Git Projects\Scripts\SSH scripts" "CIFS Samba mnt fix.bat"
-robocopy "C:\Users\Alex\Desktop" "G:\Git Projects\Scripts\SSH scripts" "Greyhole.bat"
 robocopy "C:\Users\Alex\Desktop" "G:\Git Projects\Scripts\SSH scripts" "IPMIFan.bat"
-robocopy "C:\Users\Alex\Desktop" "G:\Git Projects\Scripts\SSH scripts" "MemspoolGreyhole.bat"
 robocopy "C:\Users\Alex\Desktop" "G:\Git Projects\Scripts\SSH scripts" "ProxmoxAPTUpdate.bat"
 
 rem Copy General Scripts
@@ -30,7 +26,6 @@ robocopy "C:\Users\Alex\Desktop" "G:\Git Projects\Scripts\Desktop Scripts" "audi
 robocopy "C:\Users\Alex\Desktop" "G:\Git Projects\Scripts\Desktop Scripts" "delete network shares.bat"
 robocopy "C:\Users\Alex\Desktop" "G:\Git Projects\Scripts\Desktop Scripts" "startlogitech.bat"
 robocopy "C:\Users\Alex\Desktop" "G:\Git Projects\Scripts\Desktop Scripts" "deldownloads.bat"
-robocopy "C:\Users\Alex\Desktop" "G:\Git Projects\Scripts\Desktop Scripts" "greyhole commands.txt"
 
 
 
