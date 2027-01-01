@@ -30,7 +30,7 @@
 #
 #  OPTIONAL FEATURES (profile only)
 #    Set these in a .conf profile. See "OPTIONAL BUILD FEATURES" below.
-#    REMOVE_SNAPD, DISABLE_IPV6, TUNED_PROFILE, ENABLE_FSTRIM_TIMER,
+#    DISK_BACKUP, REMOVE_SNAPD, DISABLE_IPV6, TUNED_PROFILE, ENABLE_FSTRIM_TIMER,
 #    UNATTENDED_UPGRADES (+ UU_*), DESKTOP, DESKTOP_RDP, TABLET, VGA,
 #    GROW_IMAGE_FIRST. Defaults match the stock Ubuntu image.
 #
@@ -166,6 +166,12 @@ TAG="template"
 # Format: http://host:port. Blank = download straight from the mirrors.
 # OS default = no proxy -> "".
 APT_PROXY=""
+
+# yes = Proxmox backup jobs include the VM's system disk.
+# no  = the disk is set backup=0; clones inherit it. For VMs you rebuild from the
+#       template. Jobs still save the VM config and the small EFI disk.
+# Proxmox default = included -> "yes".
+DISK_BACKUP="yes"
 
 # yes = uninstall snapd and pin it (priority -10) so apt never reinstalls it.
 # no  = leave snapd alone.
@@ -1676,7 +1682,7 @@ validate_features() {
     UNATTENDED_UPGRADES="${UNATTENDED_UPGRADES:-yes}"
 
     local f
-    for f in REMOVE_SNAPD DISABLE_IPV6 ENABLE_FSTRIM_TIMER UNATTENDED_UPGRADES \
+    for f in DISK_BACKUP REMOVE_SNAPD DISABLE_IPV6 ENABLE_FSTRIM_TIMER UNATTENDED_UPGRADES \
              DESKTOP DESKTOP_RDP GROW_IMAGE_FIRST SET_X11; do
         _check_yes_no "$f"
     done
@@ -1742,6 +1748,7 @@ _eff_grow()   { _eff "$GROW_IMAGE_FIRST" yes no; }
 # One line listing what's switched on. Used in the summary and VM notes.
 _features_summary() {
     local -a on=()
+    _is_yes "$DISK_BACKUP"         || on+=("disk not backed up")
     _is_yes "$REMOVE_SNAPD"        && on+=("no snapd")
     _is_yes "$DISABLE_IPV6"        && on+=("IPv6 off")
     [[ -n "$TUNED_PROFILE" ]]      && on+=("tuned: $TUNED_PROFILE")
@@ -2098,6 +2105,9 @@ create_vm() {
     local fmt_opt=""
     [[ -n "$STORAGE_FORMAT" ]] && fmt_opt=",format=${STORAGE_FORMAT}"
 
+    local backup_opt=""
+    _is_yes "$DISK_BACKUP" || backup_opt=",backup=0"
+
     # Syntax per the qm manual:
     #   STORAGE:0,import-from=<path>  import an existing image as a new disk.
     #     Proxmox names the disk itself, so there is no guessing
@@ -2107,7 +2117,7 @@ create_vm() {
     #     vars template. ms-cert records which Microsoft keys were enrolled.
     info "Importing disk (format: ${STORAGE_FORMAT:-auto})..."
     qm set "$VMID" \
-        --scsi0    "${DISK_STOR}:0,import-from=${WORK_DIR}/${DISK_IMAGE}${fmt_opt},cache=${DISK_CACHE},discard=on,iothread=1,ssd=1" \
+        --scsi0    "${DISK_STOR}:0,import-from=${WORK_DIR}/${DISK_IMAGE}${fmt_opt},cache=${DISK_CACHE},discard=on,iothread=1,ssd=1${backup_opt}" \
         --scsi1    "${DISK_STOR}:cloudinit" \
         --efidisk0 "${DISK_STOR}:1,efitype=4m${fmt_opt},pre-enrolled-keys=1,ms-cert=2023k" \
         --boot     "order=scsi0"
@@ -2404,6 +2414,7 @@ TZ=$(_conf_val "$TZ")
 
 # --- Optional build features (no prompts; see the script header) ---
 APT_PROXY=$(_conf_val "$APT_PROXY")
+DISK_BACKUP=$(_conf_val "$DISK_BACKUP")
 REMOVE_SNAPD=$(_conf_val "$REMOVE_SNAPD")
 DISABLE_IPV6=$(_conf_val "$DISABLE_IPV6")
 TUNED_PROFILE=$(_conf_val "$TUNED_PROFILE")
