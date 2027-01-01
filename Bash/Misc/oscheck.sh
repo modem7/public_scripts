@@ -2,12 +2,12 @@
 
 function osCheck {
 
-    if [ `which yum` ]; then
+    if [ $(which yum) ]; then
         echo "OS is RHEL. This script only works on Ubuntu/Debian"
         exit
-    elif [ `which apt` ]; then
+    elif [ $(which apt) ]; then
        echo "OS is Debian/Ubuntu"
-    elif [ `which apk` ]; then
+    elif [ $(which apk) ]; then
        echo "OS is Alpine. This script only works on Ubuntu/Debian"
        exit
     else
