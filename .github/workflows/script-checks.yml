@@ -1,0 +1,65 @@
+name: Script checks
+
+on:
+  pull_request: {}
+  push:
+    branches: [master]
+  workflow_dispatch: {}
+
+concurrency:
+  group: script-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1
+
+jobs:
+  shell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # *.sh, plus files with no .sh suffix that start with a bash or sh shebang
+      - name: List shell scripts
+        run: |
+          while IFS= read -r -d '' f; do
+            if [[ "$f" == *.sh ]] || { [[ -f "$f" ]] && head -c 200 -- "$f" | head -n 1 |
+              grep -qaE '^#!.*[/[:space:]](ba)?sh([[:space:]]|$)'; }; then
+              printf '%s\0' "$f"
+            fi
+          done < <(git ls-files -z) > "$RUNNER_TEMP/shell-scripts"
+          tr '\0' '\n' < "$RUNNER_TEMP/shell-scripts"
+
+      - name: Syntax check
+        run: |
+          rc=0
+          while IFS= read -r -d '' f; do
+            bash -n "$f" || rc=1
+          done < "$RUNNER_TEMP/shell-scripts"
+          exit "$rc"
+
+      # Errors only: many older scripts still have warnings.
+      - name: ShellCheck
+        run: xargs -0 shellcheck --severity=error < "$RUNNER_TEMP/shell-scripts"
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The checked-out files only, not the history.
+      - name: Gitleaks
+        run: |
+          docker run --rm -v "$PWD:/work:ro" "$GITLEAKS_IMAGE" \
+            dir /work --redact --verbose

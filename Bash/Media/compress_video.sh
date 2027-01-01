@@ -4,6 +4,19 @@
 # Example:
 #    ./this_script.sh video.mp4 15
 
+if [[ $# -ne 2 ]]; then
+    echo "Usage: $0 <video> <size in MB>" >&2
+    exit 1
+fi
+if [[ ! -f "$1" ]]; then
+    echo "File not found: $1" >&2
+    exit 1
+fi
+if [[ ! "$2" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+    echo "Size must be a number in MB: $2" >&2
+    exit 1
+fi
+
 T_SIZE="$2" # target size in MB
 T_FILE="${1%.*}-$2MB.mp4" # filename out
 

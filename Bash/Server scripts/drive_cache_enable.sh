@@ -183,6 +183,7 @@ process_drive() {
     local drive_info
     local current_status
     local success=false
+    local rc
     
     drive_info=$(get_drive_info "$drive")
     current_status=$(check_current_status "$drive")
@@ -207,7 +208,9 @@ process_drive() {
     fi
     
     # Try smartctl first (preferred for SATA)
-    case $(try_smartctl "$drive") in
+    try_smartctl "$drive"
+    rc=$?
+    case $rc in
         0) 
             echo -e "    ${GREEN}✓ Success via smartctl${NC}"
             success=true
@@ -222,7 +225,9 @@ process_drive() {
     
     # Try hdparm if smartctl didn't succeed
     if ! $success; then
-        case $(try_hdparm "$drive") in
+        try_hdparm "$drive"
+        rc=$?
+        case $rc in
             0) 
                 echo -e "    ${GREEN}✓ Success via hdparm${NC}"
                 success=true

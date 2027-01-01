@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+# Signing-key fingerprints are public values.
+[[allowlists]]
+description = "APT signing-key fingerprints"
+regexTarget = "line"
+regexes = ['''_FPR="[0-9A-F]{40}"''']

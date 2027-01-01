@@ -19,8 +19,9 @@ MAX_BACKUPS=5
 # Healthchecks.io notification service
 # Set to 1 to use Healthchecks.io
 HEALTHCHECKS=1
-# Set to the URL of your healthchecks.io check
-HEALTHCHECKS_URL=https://hc-ping.com/0b07991e-238f-40f4-bbdd-17df098e7f08
+# Set HEALTHCHECKS_URL in the environment to the URL of your healthchecks.io check
+# No ping is sent when it is unset
+HEALTHCHECKS_URL=${HEALTHCHECKS_URL:-}
 
 ###########################
 
@@ -49,9 +50,9 @@ function clean_up {
     rm -rf $_tdir
 
     # Ping Healthchecks.io if enabled
-    if [ $HEALTHCHECKS -eq 1 ]; then
+    if [ $HEALTHCHECKS -eq 1 ] && [ -n "$HEALTHCHECKS_URL" ]; then
         echo "Healthchecks.io notification is enabled"
-        curl -fsS -m 10 --retry 5 -o /dev/null $HEALTHCHECKS_URL/${exit_code}
+        curl -fsS -m 10 --retry 5 -o /dev/null "$HEALTHCHECKS_URL/${exit_code}"
     fi
 }
 

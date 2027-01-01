@@ -1,3 +1,4 @@
+#!/bin/bash
 #Script Information
 #Creation Date: 25/11/2021
 #Purpose: To create Splunk admin password, hash password with SHA512, HEC token, and SSH password
